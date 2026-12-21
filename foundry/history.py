@@ -190,8 +190,8 @@ def _archive_cricket(con, path, out, writers, counts, report):
             from archive.cricket_deliveries group by all
         )
         select i.*, case when not forfeited then
-                   delivery_runs + penalty_before + penalty_after end as runs,
-               legal_balls, wickets
+                   coalesce(delivery_runs, 0) + penalty_before + penalty_after end as runs,
+               coalesce(legal_balls, 0) as legal_balls, coalesce(wickets, 0) as wickets
         from archive.cricket_innings i left join totals using(game_id, inning, batting_team)
     """)
     report["cricket_innings"] = con.execute(

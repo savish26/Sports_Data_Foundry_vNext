@@ -151,9 +151,7 @@ def _reason(info: dict, innings: list) -> str | None:
 def _deliveries(innings: list):
     play = 0
     for number, block in enumerate(innings, 1):
-        if block.get("forfeited") and "overs" not in block:
-            continue
-        for over in block["overs"]:
+        for over in block.get("overs", ()):
             for delivery in over["deliveries"]:
                 play += 1
                 extras = delivery.get("extras", {})
@@ -184,6 +182,8 @@ def _project(game: str, info: dict, innings: list, deliveries: list) -> tuple:
         runs[batting] += value
         legal_balls[batting] += legal
         balls.append((game, play, inning, batting, bowling, value, str(legal).lower(), wickets))
+    if len({ball[2] for ball in balls}) != 2:
+        return None, [], "nonstandard_innings"
     if max(legal_balls.values()) > scheduled:
         return None, [], "over_scheduled_balls"
     day = date.fromisoformat(info["dates"][0])
