@@ -53,7 +53,8 @@ def package(state: Path, out: Path) -> None:
         raise ValueError("No approved snapshot")
     db = state / "daily" / "sports.duckdb"
     summary = state / "daily" / "summary.json"
-    data = json.loads(summary.read_bytes())
+    payload = summary.read_bytes()
+    data = json.loads(payload)
     with duckdb.connect(str(db), read_only=True) as con:
         [(source, conversion)] = con.execute(
             "select provenance, conversion from main.foundry_release"
@@ -65,16 +66,17 @@ def package(state: Path, out: Path) -> None:
     out.mkdir(exist_ok=False)
     archive = out / "sports-database.zip"
     with ZipFile(archive, "x", compression=ZIP_DEFLATED, compresslevel=6) as bundle:
-        for path in (db, summary, PROJECT / "DATA_LICENSES.md", PROJECT / "README.md"):
+        bundle.writestr(summary.name, payload)
+        for path in (db, PROJECT / "DATA_LICENSES.md", PROJECT / "README.md"):
             bundle.write(path, path.name)
     if archive.stat().st_size >= MAX_ASSET_BYTES:
         raise ValueError("Release ZIP must be smaller than 2 GiB. Split the archive before publishing.")
     with ZipFile(archive) as bundle, bundle.open("sports.duckdb") as stream:
         if hashlib.file_digest(stream, "sha256").hexdigest() != data["sha256"]:
             raise ValueError("Database checksum changed during packaging")
-    (out / summary.name).write_bytes(summary.read_bytes())
+    (out / summary.name).write_bytes(payload)
     (out / "SHA256SUMS").write_text(
-        f"{_sha(archive)}  {archive.name}\n{_sha(summary)}  {summary.name}\n", encoding="ascii"
+        f"{_sha(archive)}  {archive.name}\n{hashlib.sha256(payload).hexdigest()}  {summary.name}\n", encoding="ascii"
     )
     notes = [
         "Download **sports-database.zip** below for the complete available archive, "
