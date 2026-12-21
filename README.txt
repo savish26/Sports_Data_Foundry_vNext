@@ -79,6 +79,11 @@ Only this job has contents write permission. It validates GitHub's asset
 digests before promoting a draft to the latest release. No credentials,
 local catalogs, raw downloads or private storage are included.
 
+GitHub can disable schedules after 60 days of repository inactivity. The
+repository maintainer checks the latest release date and the Actions tab.
+To resume a paused job, run gh workflow enable daily.yml and confirm that
+FOUNDRY_ENABLE_DAILY is true. Run gh workflow run daily.yml to catch up.
+
 Keep .state* directories out of Git. The local build still requires a
 separate distribution decision. Only the official daily package passes
 through the public release workflow. The optional weekly canary and the
