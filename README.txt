@@ -133,8 +133,8 @@ installed cache, set FOUNDRY_EXTENSION_DIRECTORY to its absolute path.
   Windows PowerShell:
     $env:FOUNDRY_EXTENSION_DIRECTORY = Join-Path $PWD '.state-fixture\extensions'
 
-  ruff check conftest.py foundry tests_platform tests_integration
-  python -m compileall -q conftest.py foundry tests_platform tests_integration
+  ruff check conftest.py foundry scripts tests_platform tests_integration
+  python -m compileall -q conftest.py foundry scripts tests_platform tests_integration
   python -m pytest -q
 
 Read data
