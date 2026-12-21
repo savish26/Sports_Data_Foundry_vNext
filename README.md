@@ -41,6 +41,10 @@ For reproducible work, cite **savish26, Sports Data Foundry, Cricket and NFL dat
 
 Credit [Cricsheet](https://cricsheet.org/) under [ODC-By 1.0](https://opendatacommons.org/licenses/by/1-0/) and [nflverse](https://github.com/nflverse/nflverse-data) under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). We selected fields, standardized NFL franchise codes, reconciled scores and calculated features. See [data licenses and attribution](DATA_LICENSES.md) for details.
 
+## Code license
+
+The [MIT license](LICENSE) covers the project code only. The [data licenses](DATA_LICENSES.md) apply to the databases and source records.
+
 ## Build it yourself
 
 [Setup and operations](README.txt) covers Python 3.12, the local DuckLake pipeline, tests and the optional synthetic dashboard. GitHub's **Code → Download ZIP** contains the project source. Use the database link at the top for the data.
