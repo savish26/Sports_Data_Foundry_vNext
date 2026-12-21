@@ -1,0 +1,62 @@
+name: Publish fixture viewer
+
+on:
+  workflow_dispatch:
+    inputs:
+      publish:
+        description: Publish the synthetic fixture viewer to GitHub Pages
+        required: true
+        default: false
+        type: boolean
+
+permissions:
+  contents: read
+
+concurrency:
+  group: foundry-pages
+  cancel-in-progress: false
+
+jobs:
+  viewer:
+    if: inputs.publish && github.ref_name == github.event.repository.default_branch
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.12"
+      - name: Validate only the bundled synthetic fixtures
+        run: |
+          python -m venv .venv
+          .venv/bin/python -m pip install --require-hashes -r requirements.lock
+          .venv/bin/python -m foundry build --state .state-viewer --install-extensions
+          .venv/bin/python -m foundry export-dashboard --state .state-viewer --destination site/public/data
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: site/.node-version
+      - name: Build the fixture site and verify all six rows in Chrome
+        working-directory: site
+        run: |
+          npm ci --ignore-scripts --no-audit
+          npm run build
+          npm run smoke
+      - uses: actions/upload-pages-artifact@184611a949513b20f61dfa428290541c8711cfdf # v5.0.1
+        with:
+          path: site/dist
+
+  deploy:
+    needs: viewer
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    permissions:
+      pages: write
+      id-token: write
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@368f82528645a54fb793d4d04e342629a3f51346 # v5.0.1

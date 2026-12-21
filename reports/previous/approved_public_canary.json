@@ -1,0 +1,53 @@
+{
+  "mode": "operator",
+  "passed_data_tests": 43,
+  "project_version": "0.2.0",
+  "public_distribution": false,
+  "row_counts": {
+    "gold.events_ml": 5450,
+    "gold.game_team_features": 56,
+    "gold.nfl_pregame_elo": 14,
+    "silver.events": 5450,
+    "silver.games": 28
+  },
+  "snapshot": 39,
+  "sources": [
+    {
+      "license": "ODC-By-1.0",
+      "ref": "https://cricsheet.org/downloads/wpl_json.zip",
+      "rows": 3173,
+      "sha256": "21ba34f1cfe0ded77dd7a6967e07d19c2ac05dedd5dfb9861b5d8e9b4b3b6ede",
+      "sport": "cricket",
+      "table": "raw_cricket_deliveries",
+      "upstream_sha256": "69e46f069f83f4e54a8a04915f3346a7f1d2aa7b4acc7fbcd076e754d4e98c60"
+    },
+    {
+      "license": "ODC-By-1.0",
+      "ref": "https://cricsheet.org/downloads/wpl_json.zip",
+      "rows": 14,
+      "sha256": "7ec5b9df40d86a1355f83f07364ad5eecfc3176917fbe7093346457cf78855ef",
+      "sport": "cricket",
+      "table": "raw_cricket_matches",
+      "upstream_sha256": "69e46f069f83f4e54a8a04915f3346a7f1d2aa7b4acc7fbcd076e754d4e98c60"
+    },
+    {
+      "license": "CC-BY-4.0",
+      "ref": "https://github.com/nflverse/nflverse-data/releases/download/schedules/games.parquet",
+      "rows": 14,
+      "sha256": "51e6a5bca4a238e1bbf7b4b57f6b8093fe0b6bf19d04cd075d943f09d950ac51",
+      "sport": "nfl",
+      "table": "raw_nfl_games",
+      "upstream_sha256": "0c18e21b0da189446533847df3c1c2e53f452ac67210fa999eed23e5d8d9e074"
+    },
+    {
+      "license": "CC-BY-4.0",
+      "ref": "https://github.com/nflverse/nflverse-data/releases/download/pbp/play_by_play_2024.parquet",
+      "rows": 2277,
+      "sha256": "f11590d46116a88b04e29a694f92cf0990841ec9ff17e7a108b78876c07f2045",
+      "sport": "nfl",
+      "table": "raw_nfl_plays",
+      "upstream_sha256": "21965d501d33380e2f20a0b3330be18317c0111eb22e0b58e06f58c8dbc628d9"
+    }
+  ],
+  "version": 1
+}

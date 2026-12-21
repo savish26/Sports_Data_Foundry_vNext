@@ -1,0 +1,6 @@
+game_id,season,event_date,home_team,away_team,home_score,away_score
+n-01,2023,2023-09-01,AA,BB,7,3
+n-02,2024,2024-09-01,AA,CC,6,2
+n-03,2024,2024-09-01,DD,AA,3,2
+n-04,2025,2025-09-01,AA,BB,3,2
+n-05,2025,2025-09-08,AA,CC,,

@@ -1,0 +1,20 @@
+{
+  "sports": [
+    {
+      "slug": "cricket",
+      "active": true,
+      "sources": [
+        {"table":"raw_cricket_matches","file":"raw_cricket_matches.csv","ref":"fixture://cricket/raw_cricket_matches","license":"CC0-1.0"},
+        {"table":"raw_cricket_deliveries","file":"raw_cricket_deliveries.csv","ref":"fixture://cricket/raw_cricket_deliveries","license":"CC0-1.0"}
+      ]
+    },
+    {
+      "slug": "nfl",
+      "active": true,
+      "sources": [
+        {"table":"raw_nfl_games","file":"raw_nfl_games.csv","ref":"fixture://nfl/raw_nfl_games","license":"CC0-1.0"},
+        {"table":"raw_nfl_plays","file":"raw_nfl_plays.csv","ref":"fixture://nfl/raw_nfl_plays","license":"CC0-1.0"}
+      ]
+    }
+  ]
+}

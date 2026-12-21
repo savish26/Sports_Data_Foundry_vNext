@@ -1,0 +1,181 @@
+version: 2
+models:
+  - name: game_team_features
+    config:
+      contract:
+        enforced: true
+    columns:
+      - name: sport
+        data_type: varchar
+        data_tests: [not_null]
+      - name: game_id
+        data_type: varchar
+        data_tests: [not_null]
+      - name: season
+        data_type: integer
+        data_tests: [not_null]
+      - name: event_date
+        data_type: date
+        data_tests: [not_null]
+      - name: team
+        data_type: varchar
+        data_tests: [not_null]
+      - name: opponent
+        data_type: varchar
+        data_tests: [not_null]
+      - name: is_home
+        data_type: boolean
+        data_tests: [not_null]
+      - name: split
+        data_type: varchar
+        data_tests: [not_null]
+      - name: history_through_date
+        data_type: date
+      - name: previous_games
+        data_type: bigint
+        data_tests: [not_null]
+      - name: rest_days
+        data_type: integer
+      - name: team_score_avg_3
+        data_type: double
+      - name: team_points_allowed_avg_3
+        data_type: double
+      - name: offense_pass_epa_3
+        data_type: double
+      - name: offense_run_epa_3
+        data_type: double
+      - name: defense_pass_epa_3
+        data_type: double
+      - name: defense_run_epa_3
+        data_type: double
+      - name: team_score_avg_5
+        data_type: double
+      - name: team_points_allowed_avg_5
+        data_type: double
+      - name: offense_pass_epa_5
+        data_type: double
+      - name: offense_run_epa_5
+        data_type: double
+      - name: defense_pass_epa_5
+        data_type: double
+      - name: defense_run_epa_5
+        data_type: double
+      - name: team_score_avg_10
+        data_type: double
+      - name: team_points_allowed_avg_10
+        data_type: double
+      - name: offense_pass_epa_10
+        data_type: double
+      - name: offense_run_epa_10
+        data_type: double
+      - name: defense_pass_epa_10
+        data_type: double
+      - name: defense_run_epa_10
+        data_type: double
+      - name: label_score
+        data_type: integer
+      - name: label_points_allowed
+        data_type: integer
+  - name: events_ml
+    config:
+      contract:
+        enforced: true
+    columns:
+      - name: sport
+        data_type: varchar
+        data_tests: [not_null]
+      - name: game_id
+        data_type: varchar
+        data_tests: [not_null]
+      - name: play_id
+        data_type: bigint
+        data_tests: [not_null]
+      - name: event_date
+        data_type: date
+        data_tests: [not_null]
+      - name: season
+        data_type: integer
+        data_tests: [not_null]
+      - name: split
+        data_type: varchar
+        data_tests: [not_null]
+      - name: history_through_date
+        data_type: date
+      - name: previous_games
+        data_type: bigint
+        data_tests: [not_null]
+      - name: rest_days
+        data_type: integer
+      - name: offense_team
+        data_type: varchar
+        data_tests: [not_null]
+      - name: defense_team
+        data_type: varchar
+        data_tests: [not_null]
+      - name: inning
+        data_type: integer
+      - name: t20_phase
+        data_type: varchar
+      - name: points_before
+        data_type: bigint
+        data_tests: [not_null]
+      - name: wickets_before
+        data_type: integer
+      - name: legal_balls_before
+        data_type: integer
+      - name: legal_balls_remaining_before
+        data_type: integer
+      - name: run_rate_before
+        data_type: double
+      - name: required_run_rate_before
+        data_type: double
+      - name: runs_to_win
+        data_type: integer
+      - name: team_score_avg_3
+        data_type: double
+      - name: team_points_allowed_avg_3
+        data_type: double
+      - name: offense_pass_epa_3
+        data_type: double
+      - name: offense_run_epa_3
+        data_type: double
+      - name: defense_pass_epa_3
+        data_type: double
+      - name: defense_run_epa_3
+        data_type: double
+      - name: label_event_points
+        data_type: integer
+        data_tests: [not_null]
+      - name: label_epa
+        data_type: double
+      - name: label_wickets
+        data_type: integer
+  - name: nfl_pregame_elo
+    config:
+      contract:
+        enforced: true
+    columns:
+      - name: game_id
+        data_type: varchar
+        data_tests: [not_null]
+      - name: season
+        data_type: integer
+        data_tests: [not_null]
+      - name: event_date
+        data_type: date
+        data_tests: [not_null]
+      - name: home_team
+        data_type: varchar
+        data_tests: [not_null]
+      - name: away_team
+        data_type: varchar
+        data_tests: [not_null]
+      - name: home_elo
+        data_type: double
+        data_tests: [not_null]
+      - name: away_elo
+        data_type: double
+        data_tests: [not_null]
+      - name: expected_home_result
+        data_type: double
+        data_tests: [not_null]

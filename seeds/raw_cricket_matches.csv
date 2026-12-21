@@ -1,0 +1,6 @@
+game_id,season,event_date,home_team,away_team,home_score,away_score,scheduled_balls_per_innings
+c-01,2023,2023-06-01,XX,YY,7,4,120
+c-02,2024,2024-06-01,XX,ZZ,3,5,120
+c-03,2024,2024-06-02,XX,YY,6,2,120
+c-04,2025,2025-06-01,YY,XX,4,4,120
+c-05,2025,2025-06-02,XX,ZZ,,,120

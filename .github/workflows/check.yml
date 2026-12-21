@@ -1,0 +1,77 @@
+name: Foundry checks
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: foundry-check-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  verify:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Lint GitHub Actions workflows
+        if: runner.os == 'Linux'
+        shell: bash
+        run: |
+          archive="$RUNNER_TEMP/actionlint.tar.gz"
+          curl --fail --silent --show-error --location --proto '=https' --proto-redir '=https' --max-time 90 \
+            https://github.com/rhysd/actionlint/releases/download/v1.7.12/actionlint_1.7.12_linux_amd64.tar.gz -o "$archive"
+          echo "8aca8db96f1b94770f1b0d72b6dddcb1ebb8123cb3712530b08cc387b349a3d8  $archive" | sha256sum --check
+          tar -xzf "$archive" -C "$RUNNER_TEMP" actionlint
+          "$RUNNER_TEMP/actionlint"
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.12"
+      - name: Create a virtual environment with dbt beside Python
+        shell: python
+        run: |
+          import os, pathlib, venv
+          root = pathlib.Path.cwd() / ".venv"
+          venv.create(root, with_pip=True)
+          with open(os.environ["GITHUB_PATH"], "a", encoding="utf-8") as path:
+              print(root / ("Scripts" if os.name == "nt" else "bin"), file=path)
+      - run: python -m pip install --require-hashes -r requirements.lock
+      - run: ruff check conftest.py foundry tests_platform tests_integration
+      - run: python -m compileall -q conftest.py foundry tests_platform tests_integration
+      - run: python -m foundry build --state .state-ci --install-extensions
+      - name: Verify the approved snapshot and a second unchanged build
+        shell: python
+        run: |
+          import json, subprocess, sys
+          def run(action):
+              output = subprocess.check_output([sys.executable, "-m", "foundry", action, "--state", ".state-ci"])
+              return json.loads(output)
+          approved = run("status")
+          repeat = run("build")
+          if repeat.pop("status") != "unchanged" or repeat != approved:
+              raise SystemExit("Repeat build changed the approved release")
+          print("Unchanged fixture snapshot", approved["snapshot"])
+      - run: python -m pytest -q
+        env:
+          FOUNDRY_EXTENSION_DIRECTORY: ${{ github.workspace }}/.state-ci/extensions
+      - run: python -m foundry export-dashboard --state .state-ci --destination site/public/data
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: site/.node-version
+      - run: npm ci --ignore-scripts --no-audit
+        working-directory: site
+      - run: npm run build
+        working-directory: site
+      - run: npm run smoke
+        working-directory: site

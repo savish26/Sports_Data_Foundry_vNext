@@ -1,0 +1,26 @@
+name: sports_data_foundry
+version: 0.2.0
+config-version: 2
+profile: foundry
+model-paths: [models]
+seed-paths: [seeds]
+test-paths: [tests_sql]
+macro-paths: [macros]
+clean-targets: [target, dbt_packages]
+flags:
+  send_anonymous_usage_stats: false
+models:
+  sports_data_foundry:
+    +database: lake
+    silver:
+      +schema: silver
+    gold:
+      +schema: gold
+seeds:
+  sports_data_foundry:
+    +enabled: "{{ var('input_mode', 'bronze') == 'fixture' }}"
+    +database: lake
+    +schema: fixture
+vars:
+  input_mode: bronze
+  bundled_fixture: false

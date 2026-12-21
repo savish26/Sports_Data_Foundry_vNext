@@ -1,0 +1,11 @@
+game_id,play_id,inning,offense_team,defense_team,runs,is_legal,wickets
+c-01,1,1,XX,YY,1,false,0
+c-01,2,1,XX,YY,6,true,0
+c-01,3,2,YY,XX,4,true,0
+c-01,4,2,YY,XX,0,true,1
+c-02,1,1,XX,ZZ,3,true,0
+c-02,2,2,ZZ,XX,5,true,0
+c-03,1,1,YY,XX,2,true,0
+c-03,2,2,XX,YY,6,true,0
+c-04,1,1,YY,XX,4,true,0
+c-04,2,2,XX,YY,4,true,0

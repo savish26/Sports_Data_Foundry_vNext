@@ -1,0 +1,10 @@
+version: 2
+sources:
+  - name: bronze
+    database: lake
+    schema: bronze
+    tables:
+      - name: raw_nfl_games
+      - name: raw_nfl_plays
+      - name: raw_cricket_matches
+      - name: raw_cricket_deliveries

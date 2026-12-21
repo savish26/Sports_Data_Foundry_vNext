@@ -1,0 +1,50 @@
+foundry:
+  target: local
+  outputs:
+    local:
+      type: duckdb
+      path: ':memory:'
+      schema: silver
+      threads: 1
+      extensions: [httpfs, ducklake]
+      settings:
+        extension_directory: "{{ env_var('FOUNDRY_EXTENSION_DIRECTORY') }}"
+        autoinstall_known_extensions: false
+        autoload_known_extensions: false
+        allow_unsigned_extensions: false
+        memory_limit: "{{ env_var('FOUNDRY_DUCKDB_MEMORY', '1GB') }}"
+        temp_directory: "{{ env_var('FOUNDRY_DUCKDB_TEMP') }}"
+      attach:
+        - path: "ducklake:{{ env_var('FOUNDRY_CATALOG') }}"
+          alias: lake
+          is_ducklake: true
+          options:
+            data_path: "{{ env_var('FOUNDRY_DATA_PATH') }}"
+    r2:
+      type: duckdb
+      path: ':memory:'
+      schema: silver
+      threads: 1
+      extensions: [httpfs, ducklake]
+      settings:
+        extension_directory: "{{ env_var('FOUNDRY_EXTENSION_DIRECTORY') }}"
+        autoinstall_known_extensions: false
+        autoload_known_extensions: false
+        allow_unsigned_extensions: false
+        memory_limit: 1GB
+        temp_directory: "{{ env_var('FOUNDRY_DUCKDB_TEMP') }}"
+      secrets:
+        - name: foundry_r2
+          type: r2
+          provider: config
+          persistent: false
+          account_id: "{{ env_var('FOUNDRY_R2_ACCOUNT_ID') }}"
+          key_id: "{{ env_var('DBT_ENV_SECRET_FOUNDRY_R2_KEY_ID') }}"
+          secret: "{{ env_var('DBT_ENV_SECRET_FOUNDRY_R2_SECRET') }}"
+          scope: ["{{ env_var('FOUNDRY_DATA_PATH') }}"]
+      attach:
+        - path: "ducklake:{{ env_var('FOUNDRY_CATALOG') }}"
+          alias: lake
+          is_ducklake: true
+          options:
+            data_path: "{{ env_var('FOUNDRY_DATA_PATH') }}"

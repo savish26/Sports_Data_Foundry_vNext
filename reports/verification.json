@@ -1,0 +1,103 @@
+{
+  "verified_utc": "2026-12-21T20:38:57+00:00",
+  "environment": {
+    "platform": "Windows",
+    "python": "3.12.13",
+    "node": "24.24.0",
+    "duckdb": "2.0.1",
+    "dbt-core": "1.12.8",
+    "dbt-duckdb": "1.12.0",
+    "pytest": "9.2.0",
+    "ruff": "0.17.8"
+  },
+  "pytest": "47 passed in 96.98s (0:01:36)",
+  "passed": [
+    "Python compilation",
+    "Ruff",
+    "actionlint 1.7.12 on all four workflows",
+    "signed DuckLake and HTTPFS extensions",
+    "Bronze Gold numeric fixture regression",
+    "rejected bad down and changed EPA preserve the previous pointer",
+    "mislabelled archive preserves the portable file",
+    "live source download and full conversion",
+    "all eligible source game IDs present in Silver",
+    "archive innings scores agree with eligible T20 scores",
+    "stable local repeat with identical source files and database checksum",
+    "Node 24 Vite build and Chrome smoke with all six fixture rows"
+  ],
+  "not_run": [
+    "remote GitHub Actions",
+    "Pages deployment",
+    "live R2",
+    "multi-host operations",
+    "independent vulnerability assessment"
+  ],
+  "prior_evidence": "previous/ contains the earlier handover reports. Snapshot numbers are local to each state.",
+  "fixture": {
+    "snapshot": 27,
+    "dbt_steps": 58,
+    "passed_data_tests": 53,
+    "row_counts": {
+      "gold.events_ml": 21,
+      "gold.game_team_features": 20,
+      "gold.nfl_pregame_elo": 5,
+      "silver.events": 21,
+      "silver.games": 10
+    },
+    "repeat": "unchanged"
+  },
+  "canary": {
+    "snapshot": 23,
+    "dbt_steps": 57,
+    "passed_data_tests": 52,
+    "row_counts": {
+      "gold.events_ml": 5450,
+      "gold.game_team_features": 56,
+      "gold.nfl_pregame_elo": 14,
+      "silver.events": 5450,
+      "silver.games": 28
+    },
+    "repeat": "unchanged"
+  },
+  "history": {
+    "snapshot": 23,
+    "dbt_steps": 57,
+    "passed_data_tests": 52,
+    "row_counts": {
+      "gold.events_ml": 4311858,
+      "gold.game_team_features": 40922,
+      "gold.nfl_pregame_elo": 6722,
+      "silver.events": 4311858,
+      "silver.games": 20461
+    },
+    "repeat": "unchanged",
+    "coverage": {
+      "cricket": {
+        "events": 11894730,
+        "from": "2001-12-19",
+        "games": 23646,
+        "through": "2026-12-19"
+      },
+      "nfl": {
+        "events": 1318426,
+        "from": "1999-09-12",
+        "games": 7499,
+        "through": "2026-12-20"
+      }
+    },
+    "cricket_innings": 52294,
+    "feature_inputs": {
+      "raw_cricket_deliveries": 3191859,
+      "raw_cricket_matches": 13739,
+      "raw_nfl_games": 6722,
+      "raw_nfl_plays": 1119999
+    },
+    "cricket_withheld_by_source": 388,
+    "nfl_completed_without_plays": [
+      "1999_01_BAL_STL",
+      "2000_03_SD_KC",
+      "2000_06_BUF_MIA"
+    ],
+    "sha256": "b3251f58362097a9ea70cbc09391cd940e820b47acf470887803cc575fe1f94e"
+  }
+}

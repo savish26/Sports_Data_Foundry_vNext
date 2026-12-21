@@ -1,0 +1,51 @@
+name: Foundry public-source canary
+
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: "43 9 * * 3"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: foundry-public-canary
+  cancel-in-progress: false
+
+jobs:
+  canary:
+    if: github.event_name == 'workflow_dispatch' || vars.FOUNDRY_ENABLE_CANARY == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0
+        with:
+          python-version: "3.12"
+      - run: |
+          python -m venv .venv
+          .venv/bin/python -m pip install --require-hashes -r requirements.lock
+          echo "$GITHUB_WORKSPACE/.venv/bin" >> "$GITHUB_PATH"
+      - name: Download public sources and run bounded source checks
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir input
+          curl --fail --silent --show-error --location --proto '=https' --proto-redir '=https' --max-filesize 5000000 --max-time 60 https://github.com/nflverse/nflverse-data/releases/download/schedules/games.parquet -o input/schedules.parquet
+          curl --fail --silent --show-error --location --proto '=https' --proto-redir '=https' --max-filesize 100000000 --max-time 60 https://github.com/nflverse/nflverse-data/releases/download/pbp/play_by_play_2024.parquet -o input/plays.parquet
+          curl --fail --silent --show-error --location --proto '=https' --proto-redir '=https' --max-filesize 10000000 --max-time 60 https://cricsheet.org/downloads/wpl_json.zip -o input/wpl_json.zip
+          python -m foundry.prepare_sources --nfl-games input/schedules.parquet --nfl-plays input/plays.parquet --nfl-year 2024 --cricket-zip input/wpl_json.zip --cricket-series wpl --out canary-input
+          python -m foundry build --state .state-canary --inputs canary-input --registry canary-input/registry.json --install-extensions
+          python -m foundry status --state .state-canary
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        if: github.event.repository.private
+        with:
+          name: foundry-canary-verification
+          path: |
+            .state-canary/current.json
+            canary-input/conversion.json
+          include-hidden-files: true
+          if-no-files-found: error
+          retention-days: 14

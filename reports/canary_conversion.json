@@ -1,0 +1,17 @@
+{
+  "scope": "bounded chronological sample, not entire seasons",
+  "rows": {
+    "raw_nfl_games": 14,
+    "raw_nfl_plays": 2277,
+    "raw_cricket_matches": 14,
+    "raw_cricket_deliveries": 3173
+  },
+  "excluded_nfl_administrative_rows": 138,
+  "excluded_cricket_matches": {
+    "super_over": 1
+  },
+  "limitations": [
+    "no DLS, ties, or super-over innings",
+    "cricket team order is nominal"
+  ]
+}

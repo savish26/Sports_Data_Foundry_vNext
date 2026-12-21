@@ -1,0 +1,84 @@
+version: 2
+models:
+  - name: games
+    config:
+      contract:
+        enforced: true
+    columns:
+      - name: sport
+        data_type: varchar
+        data_tests:
+          - not_null
+      - name: game_id
+        data_type: varchar
+        data_tests:
+          - not_null
+      - name: season
+        data_type: integer
+        data_tests:
+          - not_null
+      - name: event_date
+        data_type: date
+        data_tests:
+          - not_null
+      - name: home_team
+        data_type: varchar
+        data_tests:
+          - not_null
+      - name: away_team
+        data_type: varchar
+        data_tests:
+          - not_null
+      - name: home_score
+        data_type: integer
+      - name: away_score
+        data_type: integer
+      - name: scheduled_balls_per_innings
+        data_type: integer
+  - name: events
+    config:
+      contract:
+        enforced: true
+    columns:
+      - name: sport
+        data_type: varchar
+        data_tests:
+          - not_null
+      - name: game_id
+        data_type: varchar
+        data_tests:
+          - not_null
+      - name: play_id
+        data_type: bigint
+        data_tests:
+          - not_null
+      - name: inning
+        data_type: integer
+      - name: offense_team
+        data_type: varchar
+        data_tests:
+          - not_null
+      - name: defense_team
+        data_type: varchar
+        data_tests:
+          - not_null
+      - name: scoring_team
+        data_type: varchar
+      - name: points
+        data_type: integer
+        data_tests:
+          - not_null
+      - name: epa
+        data_type: double
+      - name: play_kind
+        data_type: varchar
+        data_tests:
+          - not_null
+      - name: is_legal
+        data_type: boolean
+      - name: wickets
+        data_type: integer
+      - name: down
+        data_type: integer
+      - name: yardline_100
+        data_type: double

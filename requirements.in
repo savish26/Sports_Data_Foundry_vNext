@@ -1,0 +1,5 @@
+duckdb==2.0.1
+dbt-core==1.12.8
+dbt-duckdb==1.12.0
+pytest==9.2.0
+ruff==0.17.8

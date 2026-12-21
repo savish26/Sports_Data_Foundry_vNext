@@ -1,0 +1,58 @@
+name: Daily Cricket and NFL database
+
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: "17 12 * * *"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: foundry-daily
+  cancel-in-progress: false
+
+jobs:
+  refresh:
+    if: >-
+      github.event.repository.private &&
+      (github.event_name == 'workflow_dispatch' || vars.FOUNDRY_ENABLE_DAILY == 'true')
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.12"
+      - name: Install pinned dependencies
+        run: |
+          python -m venv .venv
+          .venv/bin/python -m pip install --require-hashes -r requirements.lock
+      - name: Download, reconcile, validate and package
+        run: |
+          .venv/bin/python -m foundry.daily --install-extensions
+          .venv/bin/python -m foundry status --state .state-history
+      - name: Record coverage in the run summary
+        shell: python
+        run: |
+          import json, os, pathlib
+          data = json.loads(pathlib.Path(".state-history/daily/summary.json").read_text())
+          with open(os.environ["GITHUB_STEP_SUMMARY"], "a", encoding="utf-8") as out:
+              print("## Approved sports database", file=out)
+              for sport, info in data["archive"].items():
+                  print(f"- {sport} through {info['through']} with {info['games']:,} games and {info['events']:,} events", file=out)
+              print(f"- {data['passed_data_tests']} dbt checks passed", file=out)
+              print(f"- SHA-256 `{data['sha256']}`", file=out)
+      - name: Retain the private database and coverage report
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: sports-database-${{ github.run_id }}-${{ github.run_attempt }}
+          path: |
+            .state-history/daily/sports.duckdb
+            .state-history/daily/summary.json
+          include-hidden-files: true
+          if-no-files-found: error
+          retention-days: 2
+          compression-level: 6

@@ -1,0 +1,27 @@
+{
+  "checked": [
+    "Python compilation",
+    "Ruff",
+    "actionlint",
+    "native DuckLake",
+    "repeat build no-op",
+    "rejected update preserves readable prior snapshot",
+    "historical feature correction and deletion",
+    "DuckDB-WASM production build"
+  ],
+  "dbt_data_tests": 43,
+  "dbt_steps": 52,
+  "environment": "Linux, Python 3.12, DuckDB 2.0.1, dbt 1.12.8, dbt-duckdb 1.12.0",
+  "not_executed": [
+    "live R2",
+    "GitHub Actions or Pages deployment",
+    "full history",
+    "browser smoke"
+  ],
+  "public_canary": {
+    "events": 5450,
+    "nfl_games": 14,
+    "wpl_matches": 14
+  },
+  "pytest": "17 passed in 22.49s"
+}

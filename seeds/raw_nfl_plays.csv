@@ -1,0 +1,12 @@
+game_id,play_id,offense_team,defense_team,scoring_team,points,epa,play_kind,down,yardline_100
+n-01,1,AA,BB,AA,6,3.0,pass,1,20
+n-01,2,AA,BB,AA,1,,kick,,
+n-01,3,BB,AA,BB,3,,kick,4,18
+n-01,4,AA,BB,,0,1.0,pass,2,65
+n-02,1,AA,CC,AA,6,4.0,pass,1,20
+n-02,2,AA,CC,CC,2,-5.0,run,2,99
+n-03,1,DD,AA,DD,3,,kick,4,20
+n-03,2,DD,AA,AA,2,-4.0,run,2,99
+n-03,3,AA,DD,,0,2.0,pass,3,54
+n-04,1,AA,BB,AA,3,,kick,4,20
+n-04,2,AA,BB,BB,2,-3.0,run,3,99

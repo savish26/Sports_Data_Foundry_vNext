@@ -1,0 +1,21 @@
+{
+  "name": "sports-data-foundry-viewer",
+  "private": true,
+  "version": "0.2.0",
+  "type": "module",
+  "engines": {
+    "node": "24.x"
+  },
+  "scripts": {
+    "build": "vite build --base ./",
+    "preview": "vite preview --host 127.0.0.1",
+    "smoke": "node smoke.js"
+  },
+  "dependencies": {
+    "@duckdb/duckdb-wasm": "1.32.0"
+  },
+  "devDependencies": {
+    "playwright-core": "1.66.1",
+    "vite": "8.4.4"
+  }
+}
