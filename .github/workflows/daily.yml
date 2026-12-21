@@ -15,8 +15,8 @@ concurrency:
 jobs:
   refresh:
     if: >-
-      github.event.repository.private &&
-      (github.event_name == 'workflow_dispatch' || vars.FOUNDRY_ENABLE_DAILY == 'true')
+      github.ref == format('refs/heads/{0}', github.event.repository.default_branch) &&
+      !github.event.repository.private && vars.FOUNDRY_ENABLE_DAILY == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 60
     steps:
@@ -30,29 +30,59 @@ jobs:
         run: |
           python -m venv .venv
           .venv/bin/python -m pip install --require-hashes -r requirements.lock
-      - name: Download, reconcile, validate and package
+      - name: Download, reconcile and validate the public sources
         run: |
           .venv/bin/python -m foundry.daily --install-extensions
           .venv/bin/python -m foundry status --state .state-history
-      - name: Record coverage in the run summary
-        shell: python
+      - name: Prepare the verified public download
         run: |
-          import json, os, pathlib
-          data = json.loads(pathlib.Path(".state-history/daily/summary.json").read_text())
-          with open(os.environ["GITHUB_STEP_SUMMARY"], "a", encoding="utf-8") as out:
-              print("## Approved sports database", file=out)
-              for sport, info in data["archive"].items():
-                  print(f"- {sport} through {info['through']} with {info['games']:,} games and {info['events']:,} events", file=out)
-              print(f"- {data['passed_data_tests']} dbt checks passed", file=out)
-              print(f"- SHA-256 `{data['sha256']}`", file=out)
-      - name: Retain the private database and coverage report
+          .venv/bin/python -m scripts.package_release
+          cat .state-release/notes.md >> "$GITHUB_STEP_SUMMARY"
+      - name: Transfer the verified package to the publishing job
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: sports-database-${{ github.run_id }}-${{ github.run_attempt }}
-          path: |
-            .state-history/daily/sports.duckdb
-            .state-history/daily/summary.json
+          name: release-candidate-${{ github.run_id }}-${{ github.run_attempt }}
+          path: .state-release/
           include-hidden-files: true
           if-no-files-found: error
-          retention-days: 2
-          compression-level: 6
+          retention-days: 1
+          compression-level: 0
+
+  publish:
+    needs: refresh
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: release-candidate-${{ github.run_id }}-${{ github.run_attempt }}
+          path: bundle
+      - name: Verify the draft assets before updating the latest release
+        working-directory: bundle
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          set -euo pipefail
+          sha256sum --check SHA256SUMS
+          day=$(date -u +%F)
+          tag="data-$day-$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT"
+          files=(sports-database.zip summary.json SHA256SUMS)
+          gh release create "$tag" "${files[@]}" --draft --target "$GITHUB_SHA" \
+            --title "Cricket and NFL database · $day" --notes-file notes.md
+          id=$(gh api "repos/$GH_REPO/releases?per_page=100" \
+            --jq ".[] | select(.tag_name == \"$tag\" and .draft) | .id")
+          [[ "$id" =~ ^[0-9]+$ ]]
+          assets=$(gh api "repos/$GH_REPO/releases/$id/assets")
+          for file in "${files[@]}"; do
+            digest=$(sha256sum "$file" | cut -d' ' -f1)
+            jq -e --arg file "$file" --arg digest "sha256:$digest" \
+              'any(.[]; .name == $file and .state == "uploaded" and .digest == $digest)' \
+              <<<"$assets" >/dev/null
+          done
+          gh api "repos/$GH_REPO/releases/$id" --method PATCH \
+            -F draft=false -f make_latest=true --jq .html_url >> "$GITHUB_STEP_SUMMARY"
+          test "$(gh api "repos/$GH_REPO/releases/latest" --jq .id)" = "$id"

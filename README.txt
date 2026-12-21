@@ -3,7 +3,7 @@ SPORTS DATA FOUNDRY vNEXT
 
 Purpose
 -------
-Build a private Cricket and NFL database from Cricsheet and nflverse. Run all
+Build a local Cricket and NFL database from Cricsheet and nflverse. Run all
 commands from the folder containing this file and dbt_project.yml. In the
 original Windows workspace, start with this PowerShell command.
 
@@ -59,27 +59,30 @@ reuse the database. A failed conversion or validation leaves the prior portable
 database available. Close any Windows application holding the file open before
 refreshing. If a source upload is incomplete, retry after the publisher updates it.
 
-GitHub setup after approval
----------------------------
-Use this nested folder as the repository root. Keep all .state* directories
-private. The workflow files are ready locally. No remote is needed for local use.
+Public GitHub releases
+----------------------
+Download the current dataset without a GitHub account.
+https://github.com/savish26/Sports_Data_Foundry_vNext/releases/latest/download/sports-database.zip
 
-1. After publication to a private repository, enable Actions and manually run
-   "Daily Cricket and NFL database" from the default branch to verify hosting.
-2. In Settings > Secrets and variables > Actions > Variables, set
-   FOUNDRY_ENABLE_DAILY to true. The workflow requests 12:17 UTC daily.
-   Set it to false to pause the schedule. Manual runs remain available.
-3. Download sports-database-... from the latest successful run. It contains
-   sports.duckdb and summary.json. Each run rebuilds from authoritative files
-   on a fresh runner. It neither commits data nor rewrites a local machine's
-   database. Artifacts expire after two days. Retain a separate backup for
-   long-term storage. Runner time and artifact storage use the account's quota.
+Use README.md for example queries and DATA_LICENSES.md for attribution.
+Each dated release includes the complete available archive, feature tables,
+summary.json and checksums. Cite a dated release for reproducible research.
+There is no scheduled expiry for release assets. A failed build or upload
+leaves the previous published version available.
 
-The scheduled job refuses public repositories. It needs no R2 credentials.
-The separate weekly canary is optional. The Pages workflow requires a manual
-publish selection on the default branch, GitHub Pages configured for Actions
-and any approvals configured for the github-pages environment. It builds and
-publishes only the synthetic fixture viewer. No daily job deploys a website.
+The daily workflow runs on the default branch of a public repository when
+the repository variable FOUNDRY_ENABLE_DAILY is true. It requests 12:17 UTC
+each day and supports Run workflow in Actions. The read-only job fetches
+official sources and checks models, coverage, provenance and the ZIP. A
+temporary Actions artifact transfers those files to the publishing job.
+Only this job has contents write permission. It validates GitHub's asset
+digests before promoting a draft to the latest release. No credentials,
+local catalogs, raw downloads or private storage are included.
+
+Keep .state* directories out of Git. The local build still requires a
+separate distribution decision. Only the official daily package passes
+through the public release workflow. The optional weekly canary and the
+manual synthetic Pages viewer are independent of database publication.
 
 Architecture
 ------------
@@ -160,7 +163,7 @@ foundry/platform.py       Signed extension bootstrap, Bronze ingest, writer lock
 foundry/registry.py       Registry validation and the 10-active-sport cap.
 foundry/r2.py             Opt-in bucket/prefix validation and temporary secret.
 foundry/prepare_sources.py Bounded adapter for supplied nflverse and Cricsheet files.
-foundry/daily.py          Downloads, repeat checks and private database refresh.
+foundry/daily.py          Downloads, repeat checks and local database refresh.
 foundry/history.py        All-format archive and four model-compatible inputs.
 foundry/portable.py       Approved snapshot copy and independent read-back.
 foundry/cli.py            dbt orchestration and atomic approved release pointer.
@@ -194,8 +197,8 @@ The canary is not a full migration or a legal clearance to redistribute.
 
 The approved source allowlist is not a legal determination. Keep restricted
 or unknown-license enrichment out of the core. Review exact upstream license
-and attribution before distributing non-fixture data. Default action is local
-approval only, never public distribution.
+and attribution before distributing non-fixture data. The CLI only approves local
+snapshots. The public workflow separately checks the daily data package.
 
 Optional R2
 -----------
@@ -238,7 +241,7 @@ Operations and readiness
   Do not expire snapshots without checking retained release pointers.
 - Build an independent candidate state before changing a production input or
   deployment. There is no automatic promotion to the old Foundry project.
-- GitHub workflows are templates until placed in a repository. The canary cron
+- The canary cron
   is gated by repository variable FOUNDRY_ENABLE_CANARY=true. It uses public
   sources, does not write to R2, and does not publish a GitHub Pages site.
 - The registry enforces the cap, but bundled SQL models require the four
@@ -249,6 +252,6 @@ Operations and readiness
   upstream dataset is not an as-of archive. Cricket event state uses prior
   deliveries and a completed first innings. Do not treat the demo split or
   nominal cricket home labels as a production betting or forecasting signal.
-- See reports/verification.json for the measured local run. Multi-host catalog
-  operations, live R2, hosted Actions, Pages deployment and a formal security
-  assessment were outside that verification.
+- See reports/verification.json for the original local verification run.
+  Check the Actions tab for current hosted results. Live R2 and multi-host
+  catalogs remain outside the daily release workflow.
