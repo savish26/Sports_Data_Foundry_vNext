@@ -160,7 +160,12 @@ def _deliveries(innings: list):
                 # source kinds, but only count actual dismissals against the innings.
                 kinds = [w["kind"] for w in delivery.get("wickets", ())]
                 wickets = sum(k not in {"retired hurt", "retired not out"} for k in kinds)
-                if wickets > 10 or (wickets > 2 and kinds.count("retired out") < wickets - 1):
+                # The source sometimes records a second dismissal against the same ball.
+                ordinary = tuple(k for k in kinds if k not in {
+                    "retired out", "retired hurt", "retired not out",
+                })
+                grouped = {("caught", "timed out"), ("bowled", "timed out"), ("bowled", "run out")}
+                if wickets > 10 or (len(ordinary) > 1 and ordinary not in grouped):
                     raise ValueError("invalid grouped cricket dismissals")
                 yield (play, number, block["team"], over["over"], delivery["runs"]["total"],
                        legal, wickets, delivery["runs"]["batter"], delivery["runs"]["extras"],
