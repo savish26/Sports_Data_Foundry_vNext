@@ -14,6 +14,9 @@ from foundry.daily import _summary
 from foundry.prepare_sources import CRICKET, NFL, _sha
 
 
+MAX_ASSET_BYTES = 2 * 1024**3
+
+
 def check_sources(approved: dict, report: dict) -> None:
     """Public releases are narrower than the local operator registry."""
     if approved.get("mode") != "operator":
@@ -64,6 +67,8 @@ def package(state: Path, out: Path) -> None:
     with ZipFile(archive, "x", compression=ZIP_DEFLATED, compresslevel=6) as bundle:
         for path in (db, summary, PROJECT / "DATA_LICENSES.md", PROJECT / "README.md"):
             bundle.write(path, path.name)
+    if archive.stat().st_size >= MAX_ASSET_BYTES:
+        raise ValueError("Release ZIP must be smaller than 2 GiB. Split the archive before publishing.")
     with ZipFile(archive) as bundle, bundle.open("sports.duckdb") as stream:
         if hashlib.file_digest(stream, "sha256").hexdigest() != data["sha256"]:
             raise ValueError("Database checksum changed during packaging")
