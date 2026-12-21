@@ -72,9 +72,8 @@ jobs:
           tag="data-$day-$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT"
           files=(sports-database.zip summary.json SHA256SUMS)
           gh release create "$tag" "${files[@]}" --draft --target "$GITHUB_SHA" \
-            --title "Cricket and NFL database · $day" --notes-file notes.md
-          id=$(gh api "repos/$GH_REPO/releases?per_page=100" \
-            --jq ".[] | select(.tag_name == \"$tag\" and .draft) | .id")
+            --title "Cricket and NFL database Â· $day" --notes-file notes.md
+          id=$(gh release view "$tag" --json databaseId --jq .databaseId)
           [[ "$id" =~ ^[0-9]+$ ]]
           assets=$(gh api "repos/$GH_REPO/releases/$id/assets")
           for file in "${files[@]}"; do
