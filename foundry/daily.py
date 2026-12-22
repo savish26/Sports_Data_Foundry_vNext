@@ -115,7 +115,10 @@ def refresh(state: Path, sources: Path | None, *, install: bool) -> dict:
             release = _build_locked(state, inputs, inputs / "registry.json", install=install,
                             rebuild=False, mode="operator")
             package(state, candidate, release, report)
-            os.replace(candidate, target)
+            try:
+                os.replace(candidate, target)
+            except PermissionError as exc:
+                raise PermissionError(f"Close the open database {target} and retry the refresh") from exc
             result = _summary("built", release, report, target)
         _json(_path(daily, "summary.json"), result)
         return result
