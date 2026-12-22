@@ -55,7 +55,7 @@ def package(state: Path, database: Path, release: dict, report: dict) -> None:
 
     with duckdb.connect(str(database), read_only=True) as con:
         counts = {
-            name: con.execute(f"SELECT count(*) FROM {name}").fetchone()[0]
+            name: con.execute(f"SELECT count(*) FROM {name}").fetchall()[0][0]
             for name in PUBLISHED
         }
         recorded = con.execute(

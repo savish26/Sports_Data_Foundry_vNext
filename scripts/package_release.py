@@ -13,7 +13,6 @@ from foundry.cli import PROJECT, _active
 from foundry.daily import _summary
 from foundry.prepare_sources import CRICKET, NFL, _sha
 
-
 MAX_ASSET_BYTES = 2 * 1024**3
 
 
@@ -72,7 +71,10 @@ def package(state: Path, out: Path) -> None:
     if archive.stat().st_size >= MAX_ASSET_BYTES:
         raise ValueError("Release ZIP must be smaller than 2 GiB. Split the archive before publishing.")
     with ZipFile(archive) as bundle, bundle.open("sports.duckdb") as stream:
-        if hashlib.file_digest(stream, "sha256").hexdigest() != data["sha256"]:
+        checksum = hashlib.sha256()
+        while block := stream.read(1024 * 1024):
+            checksum.update(block)
+        if checksum.hexdigest() != data["sha256"]:
             raise ValueError("Database checksum changed during packaging")
     (out / summary.name).write_bytes(payload)
     (out / "SHA256SUMS").write_text(

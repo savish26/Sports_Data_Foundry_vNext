@@ -113,7 +113,8 @@ def load_registry(path: Path | None = None) -> tuple[Source, ...]:
             license_id = item["license"]
             if not isinstance(license_id, str) or license_id not in SPDX_CORE:
                 raise ValueError(f"{table} provenance must use an approved core SPDX identifier")
-            assets = ()
+            assets: tuple[tuple[str, str], ...] = ()
+            upstream: str | None
             # A converted multi-season table has more than one upstream file.
             # Validate every constituent against the same sport and license allowlist.
             if isinstance(item["ref"], list):

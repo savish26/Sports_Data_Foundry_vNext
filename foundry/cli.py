@@ -176,7 +176,7 @@ def _collect(state: Path, snapshot: int) -> dict[str, int]:
         return {
             name: int(con.execute(
                 f"SELECT count(*) FROM lake.{name} AT (VERSION => {snapshot})"
-            ).fetchone()[0])
+            ).fetchall()[0][0])
             for name in PUBLISHED
         }
 
@@ -227,7 +227,7 @@ def _build_locked(state: Path, inputs: Path, registry: Path | None,
     results = ingest_fixtures(state, inputs, registry, lock=False)
     sources = [{key: value for key, value in row.items() if key != "changed"} for row in results]
     with connect_lake(state, read_only=True) as con:
-        before = int(con.execute("FROM ducklake_current_snapshot('lake')").fetchone()[0])
+        before = int(con.execute("FROM ducklake_current_snapshot('lake')").fetchall()[0][0])
     if (previous and previous.get("project_version") == VERSION
             and previous.get("snapshot") == before
             and _same_project(state, before, revision)
@@ -244,7 +244,7 @@ def _build_locked(state: Path, inputs: Path, registry: Path | None,
     _dbt(state, "build", "--vars", variables, *(["--full-refresh"] if rebuild else []))
     tests = _passed_tests(_read_json(report, limit=16 * 1024 * 1024), fixture=mode == "fixture")
     with connect_lake(state, read_only=True) as con:
-        validated = int(con.execute("FROM ducklake_current_snapshot('lake')").fetchone()[0])
+        validated = int(con.execute("FROM ducklake_current_snapshot('lake')").fetchall()[0][0])
     counts = _collect(state, validated)
     if any(not count for count in counts.values()):
         raise ValueError("refusing to approve an empty table")
@@ -304,6 +304,7 @@ def main(argv: list[str] | None = None) -> int:
     sub.choices["export-dashboard"].add_argument("--destination", type=Path, required=True)
     opts = parser.parse_args(argv)
     os.environ["FOUNDRY_STORAGE"] = opts.storage
+    result: dict[str, Any] | None
     try:
         if opts.command == "build":
             if bool(opts.inputs) != bool(opts.registry):

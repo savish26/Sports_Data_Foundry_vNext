@@ -7,7 +7,7 @@ import json
 import math
 import re
 import sys
-from datetime import date
+from datetime import UTC, date, datetime
 from pathlib import Path
 from tempfile import TemporaryDirectory
 from typing import Any
@@ -263,7 +263,7 @@ def write_metadata(out: Path, games_path: Path, plays: dict[int, Path],
 
 def prepare(out: Path, games_path: Path, plays_path: Path, year: int,
             cricket_zip: Path, series: str, limit: int) -> dict[str, Any]:
-    if not 2002 <= year <= date.today().year or not 1 <= limit <= 400:
+    if not 2002 <= year <= datetime.now(UTC).date().year or not 1 <= limit <= 400:
         raise ValueError("year or match limit out of range")
     if out.exists():
         raise FileExistsError(f"destination already exists: {out}")

@@ -229,14 +229,14 @@ def _state(con: duckdb.DuckDBPyConnection, source: Source) -> list[tuple]:
 
 def _ingest_one(
     con: duckdb.DuckDBPyConnection, source: Source, blob: Path, digest: str, size: int
-) -> dict[str, str | int | bool | None]:
+) -> dict[str, object]:
     table = f"lake.bronze.{_identifier(source.table)}"
     columns = _header(blob)
     previous = _state(con, source)
     if len(previous) > 1:
         raise ValueError(f"duplicate Bronze metadata for {source.table}")
     provenance = (source.ref, source.license, digest, size, source.upstream_sha256)
-    audit = {"table": source.table, "sport": source.sport, "ref": source.ref,
+    audit: dict[str, object] = {"table": source.table, "sport": source.sport, "ref": source.ref,
              "license": source.license, "sha256": digest, "upstream_sha256": source.upstream_sha256}
     if source.assets:
         audit["assets"] = [{"url": url, "sha256": sha} for url, sha in source.assets]
@@ -284,7 +284,7 @@ def _ingest_one(
 
 def ingest_fixtures(
     state_dir: Path, fixture_dir: Path, registry_path: Path | None = None, *, lock: bool = True
-) -> list[dict[str, str | int | bool | None]]:
+) -> list[dict[str, object]]:
     root = _root(state_dir)
     fixture_root = Path(fixture_dir).resolve(strict=True)
     if not fixture_root.is_dir():

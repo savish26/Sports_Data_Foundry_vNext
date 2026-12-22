@@ -5,6 +5,7 @@ from __future__ import annotations
 import argparse
 import json
 import os
+import shutil
 import subprocess
 import sys
 import tempfile
@@ -13,7 +14,15 @@ from zipfile import BadZipFile
 
 import duckdb
 
-from .cli import PROJECT, _active, _build_locked, _check_counts, _json, _project_revision, _same_project
+from .cli import (
+    PROJECT,
+    _active,
+    _build_locked,
+    _check_counts,
+    _json,
+    _project_revision,
+    _same_project,
+)
 from .history import convert, seasons
 from .platform import _path, _root, writer_lock
 from .portable import package
@@ -22,8 +31,11 @@ from .prepare_sources import CRICKET, NFL, _sha
 
 def _get(url: str, destination: Path, limit: int) -> None:
     print(f"Downloading {destination.name}", file=sys.stderr, flush=True)
+    curl = shutil.which("curl")
+    if not curl:
+        raise RuntimeError("Install curl for online refreshes")
     subprocess.run([
-        "curl", "--disable", "--fail", "--silent", "--show-error", "--location",
+        curl, "--disable", "--fail", "--silent", "--show-error", "--location",
         "--proto", "=https", "--proto-redir", "=https", "--max-filesize", str(limit),
         "--retry", "3", "--retry-delay", "5", "--connect-timeout", "30", "--max-time", "300",
         url, "--output", str(destination),
@@ -60,12 +72,12 @@ def _current(state: Path, target: Path, sources: dict) -> dict | None:
     with duckdb.connect(str(target), read_only=True) as db:
         provenance, conversion = db.execute(
             "select provenance, conversion from main.foundry_release"
-        ).fetchone()
+        ).fetchall()[0]
         report = json.loads(conversion)
         if json.loads(provenance) != approved or report["source_files"] != sources:
             return None
         for table, count in approved["row_counts"].items():
-            if db.execute(f"select count(*) from {table}").fetchone()[0] != count:
+            if db.execute(f"select count(*) from {table}").fetchall()[0][0] != count:
                 raise ValueError("portable database row counts changed")
     _check_counts(state, approved)
     return _summary("unchanged", approved, report, target)
