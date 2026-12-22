@@ -117,6 +117,7 @@ models:
       - name: t20_phase
         data_type: varchar
       - name: points_before
+        description: For NFL, points_before is the combined score of both teams before the play. For cricket, it is the batting team’s score before the delivery in the current innings.
         data_type: bigint
         data_tests: [not_null]
       - name: wickets_before

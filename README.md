@@ -33,6 +33,8 @@ with duckdb.connect("sports.duckdb", read_only=True) as db:
 | `gold.game_team_features`, `gold.events_ml`, `gold.nfl_pregame_elo` | Prior-day team history, event state and NFL pregame ratings. Columns beginning with `label_` are outcomes. |
 | `main.foundry_release` | Approved build record, upstream URLs, source hashes, transformations and coverage. |
 
+For NFL, points_before is the combined score of both teams before the play. For cricket, it is the batting team’s score before the delivery in the current innings.
+
 The archive includes selected fields for all available records. Coverage ends at each provider's latest published data. Some cricket matches are withheld by Cricsheet and some early NFL games have no published plays. See `summary.json` for those counts and IDs. `archive.cricket_matches.model_exclusion` identifies matches outside the T20 model rules. Cricket team order is nominal. Historical corrections can change earlier rows in later releases.
 
 ## Cite and reuse
