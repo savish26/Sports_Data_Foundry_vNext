@@ -57,7 +57,7 @@ def writer_lock(state_dir: Path) -> Iterator[None]:
     try:
         fd = os.open(lock, os.O_CREAT | os.O_EXCL | os.O_WRONLY, 0o600)
     except FileExistsError as exc:
-        raise RuntimeError("another writer or a stale writer lock exists") from exc
+        raise RuntimeError(f"another writer or a stale writer lock exists at {lock}") from exc
     try:
         with os.fdopen(fd, "w", encoding="ascii") as owner:
             owner.write(f"{os.getpid()}\n")

@@ -13,7 +13,7 @@ from zipfile import BadZipFile
 
 import duckdb
 
-from .cli import PROJECT, _active, _check_counts, _json, _project_revision, _same_project, build
+from .cli import PROJECT, _active, _build_locked, _check_counts, _json, _project_revision, _same_project
 from .history import convert, seasons
 from .platform import _path, _root, writer_lock
 from .portable import package
@@ -97,7 +97,8 @@ def refresh(state: Path, sources: Path | None, *, install: bool) -> dict:
     state = _root(state)
     daily = _path(state, "daily")
     target = _path(daily, "sports.duckdb")
-    with writer_lock(daily), tempfile.TemporaryDirectory(dir=daily) as tmp:
+    daily.mkdir(exist_ok=True)
+    with writer_lock(state), tempfile.TemporaryDirectory(dir=daily) as tmp:
         work = Path(tmp)
         if sources is None:
             sources = work / "sources"
@@ -111,7 +112,7 @@ def refresh(state: Path, sources: Path | None, *, install: bool) -> dict:
             if manifest != _manifest(sources):
                 raise ValueError("source files changed during conversion")
             report["source_files"] = manifest
-            release = build(state, inputs, inputs / "registry.json", install=install,
+            release = _build_locked(state, inputs, inputs / "registry.json", install=install,
                             rebuild=False, mode="operator")
             package(state, candidate, release, report)
             os.replace(candidate, target)
