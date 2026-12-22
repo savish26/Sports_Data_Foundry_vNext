@@ -11,7 +11,7 @@ from datetime import date
 from pathlib import Path
 from tempfile import TemporaryDirectory
 from typing import Any
-from zipfile import BadZipFile, ZipFile, ZipInfo
+from zipfile import ZIP_DEFLATED, ZIP_STORED, BadZipFile, ZipFile, ZipInfo
 
 import duckdb
 
@@ -110,13 +110,29 @@ def _nfl(games_path: Path, plays_path: Path, year: int, limit: int) -> tuple:
     return games, output, skipped
 
 
+def _member(archive: ZipFile, entry: ZipInfo) -> bytes:
+    if entry.compress_type not in (ZIP_STORED, ZIP_DEFLATED):
+        raise ValueError("unsupported Cricsheet compression")
+    if not 0 < entry.file_size <= MAX_MEMBER:
+        raise ValueError("invalid Cricsheet member size")
+    data = bytearray()
+    with archive.open(entry) as stream:
+        while chunk := stream.read(65536):
+            data.extend(chunk)
+            if len(data) > entry.file_size:
+                raise ValueError("Cricsheet member exceeds declared size")
+    if len(data) != entry.file_size:
+        raise ValueError("incomplete Cricsheet member")
+    return bytes(data)
+
+
 def _entries(archive: ZipFile, series: str, *, history: bool = False) -> list[ZipInfo]:
     if not re.fullmatch(r"[a-z0-9]+", series):
         raise ValueError("invalid Cricsheet competition slug")
     index = archive.getinfo("README.txt")
     if not 0 < index.file_size <= MAX_MEMBER:
         raise ValueError("invalid Cricsheet index")
-    text = archive.read(index).decode("utf-8")
+    text = _member(archive, index).decode("utf-8")
     urls = re.findall(r"https://cricsheet\.org/downloads/[^\s]+_json\.zip", text)
     if urls != [f"{CRICKET}/{series}_json.zip"]:
         raise ValueError("Cricsheet series does not match the archive README")
@@ -201,7 +217,7 @@ def _cricket(path: Path, limit: int, series: str) -> tuple:
     excluded: dict[str, int] = {}
     with ZipFile(path.resolve(strict=True)) as archive:
         for entry in _entries(archive, series):
-            raw = json.loads(archive.read(entry))
+            raw = json.loads(_member(archive, entry))
             innings = raw["innings"]
             match, balls, reason = _project(entry.filename[:-5], raw["info"], innings,
                                             list(_deliveries(innings)))

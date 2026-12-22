@@ -18,6 +18,7 @@ from .prepare_sources import (
     NFL,
     _deliveries,
     _entries,
+    _member,
     _nfl,
     _project,
     _sha,
@@ -119,14 +120,14 @@ def _archive_cricket(con, path, out, writers, counts, report):
         score_writer = csv.writer(sf)
         event_writer = csv.writer(ef)
         entries = _entries(archive, "all", history=True)
-        description = archive.read("README.txt").decode("utf-8")
+        description = _member(archive, archive.getinfo("README.txt")).decode("utf-8")
         withheld = re.search(r"([\d,]+) matches have been withheld", description)
         report["cricket_withheld_by_source"] = (
             int(withheld[1].replace(",", "")) if withheld else None
         )
         for entry in entries:
             game = entry.filename[:-5]
-            data = json.loads(archive.read(entry))
+            data = json.loads(_member(archive, entry))
             info, innings = data["info"], data["innings"]
             deliveries = list(_deliveries(innings))
             match, balls, reason = _project(game, info, innings, deliveries)
