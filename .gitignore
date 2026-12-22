@@ -24,3 +24,5 @@ input/
 *.ducklake.wal
 **/raw_*.csv
 !seeds/*.csv
+.quality/
+.mypy_cache/
