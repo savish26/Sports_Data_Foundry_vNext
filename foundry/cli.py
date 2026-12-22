@@ -129,6 +129,15 @@ def _dbt(state: Path, *args: str) -> None:
     )
 
 
+CORE_TESTS = {
+    "test.sports_data_foundry." + name for name in (
+        "event_keys", "cricket_innings", "cricket_innings_structure", "event_domain",
+        "game_keys", "game_scores", "nfl_elo_coverage", "gold_feature_keys_and_coverage",
+        "gold_no_future_history", "event_team_history", "events_ml_coverage",
+    )
+}
+
+
 def _passed_tests(outcome: dict[str, Any], *, fixture: bool) -> int:
     """Require successful materialization and zero failed or skipped checks."""
     results = outcome.get("results")
@@ -145,12 +154,16 @@ def _passed_tests(outcome: dict[str, Any], *, fixture: bool) -> int:
         nodes.add(node)
         is_test = node.startswith("test.")
         expected = "pass" if is_test else "success"
-        if result.get("status") != expected or result.get("failures") not in (0, None):
+        failures = result.get("failures")
+        if result.get("status") != expected or (
+            failures is not None and (type(failures) is not int or failures != 0)
+        ):
             raise ValueError(f"dbt validation failed for {node}: {result.get('status')}")
         tests += int(is_test)
     if not tests:
         raise ValueError("dbt reported no passing validation tests")
     required = {f"model.sports_data_foundry.{name.split('.')[1]}" for name in PUBLISHED}
+    required.update(CORE_TESTS)
     if fixture:
         required.add("test.sports_data_foundry.fixture_gold_regression")
     if missing := required - nodes:

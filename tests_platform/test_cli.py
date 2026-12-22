@@ -12,12 +12,12 @@ def _dbt_results() -> list[dict]:
     return [
         *({"unique_id": "model.sports_data_foundry." + name.partition(".")[2], "status": "success"}
           for name in cli.PUBLISHED),
-        {"unique_id": "test.sports_data_foundry.game_keys", "status": "pass", "failures": 0},
+        *({"unique_id": name, "status": "pass", "failures": 0} for name in cli.CORE_TESTS),
     ]
 
 
 @pytest.mark.parametrize(("status", "failures"), [
-    ("fail", 1), ("error", None), ("skipped", None), ("warn", 1), ("pass", 1),
+    ("fail", 1), ("error", None), ("skipped", None), ("warn", 1), ("pass", 1), ("pass", False), ("pass", 0.0),
 ])
 def test_one_passing_test_cannot_mask_bad_dbt_results(status: str, failures: int | None) -> None:
     results = _dbt_results()
@@ -28,13 +28,15 @@ def test_one_passing_test_cannot_mask_bad_dbt_results(status: str, failures: int
 
 def test_dbt_requires_models_and_fixture_regression() -> None:
     results = _dbt_results()
-    assert cli._passed_tests({"results": results}, fixture=False) == 1
+    assert cli._passed_tests({"results": results}, fixture=False) == len(cli.CORE_TESTS)
     with pytest.raises(ValueError, match="fixture_gold_regression"):
         cli._passed_tests({"results": results}, fixture=True)
     with pytest.raises(ValueError, match="missing required nodes"):
         cli._passed_tests({"results": results[1:]}, fixture=False)
-    with pytest.raises(ValueError, match="no passing"):
+    with pytest.raises(ValueError, match="missing required nodes"):
         cli._passed_tests({"results": results[:-1]}, fixture=False)
+    with pytest.raises(ValueError, match="no passing"):
+        cli._passed_tests({"results": results[:len(cli.PUBLISHED)]}, fixture=False)
 
 
 def _release(state: Path, metadata: dict) -> None:
