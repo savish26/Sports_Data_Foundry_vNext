@@ -30,6 +30,8 @@ MODEL_START = 2002
 
 
 def seasons(schedule: Path) -> list[int]:
+    if not 0 < schedule.stat().st_size <= 5_000_000:
+        raise ValueError("invalid schedule size")
     with duckdb.connect() as con:
         rows = con.execute("""
             select distinct season from read_parquet(?)
@@ -227,6 +229,8 @@ def convert(sources: Path, out: Path, database: Path) -> dict:
     out.mkdir()
     schedule, cricket = sources / "games.parquet", sources / "all_json.zip"
     paths = {year: sources / f"play_by_play_{year}.parquet" for year in seasons(schedule)}
+    if any(not 0 < path.stat().st_size <= 100_000_000 for path in paths.values()):
+        raise ValueError("invalid play-by-play file size")
     counts = Counter()
     report = {
         "scope": "Cricsheet all formats and nflverse from 1999. Features for standard T20 and NFL from 2002.",
