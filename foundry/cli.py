@@ -129,6 +129,15 @@ def _dbt(state: Path, *args: str) -> None:
     )
 
 
+CORE_TESTS = {
+    "test.sports_data_foundry." + name for name in (
+        "event_keys", "cricket_innings", "cricket_innings_structure", "event_domain",
+        "game_keys", "game_scores", "nfl_elo_coverage", "gold_feature_keys_and_coverage",
+        "gold_no_future_history", "event_team_history", "events_ml_coverage",
+    )
+}
+
+
 def _passed_tests(outcome: dict[str, Any], *, fixture: bool) -> int:
     """Require successful materialization and zero failed or skipped checks."""
     results = outcome.get("results")
@@ -145,12 +154,16 @@ def _passed_tests(outcome: dict[str, Any], *, fixture: bool) -> int:
         nodes.add(node)
         is_test = node.startswith("test.")
         expected = "pass" if is_test else "success"
-        if result.get("status") != expected or result.get("failures") not in (0, None):
+        failures = result.get("failures")
+        if result.get("status") != expected or (
+            failures is not None and (type(failures) is not int or failures != 0)
+        ):
             raise ValueError(f"dbt validation failed for {node}: {result.get('status')}")
         tests += int(is_test)
     if not tests:
         raise ValueError("dbt reported no passing validation tests")
     required = {f"model.sports_data_foundry.{name.split('.')[1]}" for name in PUBLISHED}
+    required.update(CORE_TESTS)
     if fixture:
         required.add("test.sports_data_foundry.fixture_gold_regression")
     if missing := required - nodes:
@@ -163,7 +176,7 @@ def _collect(state: Path, snapshot: int) -> dict[str, int]:
         return {
             name: int(con.execute(
                 f"SELECT count(*) FROM lake.{name} AT (VERSION => {snapshot})"
-            ).fetchone()[0])
+            ).fetchall()[0][0])
             for name in PUBLISHED
         }
 
@@ -196,49 +209,54 @@ def build(state: Path, inputs: Path, registry: Path | None,
           *, install: bool, rebuild: bool, mode: str) -> dict[str, Any]:
     state = Path(os.path.abspath(state))
     with writer_lock(state):
-        previous = _active(state)
-        if previous and previous.get("mode") != mode:
-            raise ValueError("fixture and operator builds require separate state directories")
-        if mode not in ("fixture", "operator") or (mode == "fixture") != (registry is None):
-            raise ValueError("use the bundled registry for fixtures and an explicit one for operators")
-        registered = {entry.table for entry in load_registry(registry)}
-        if registered != REQUIRED_SOURCES:
-            raise ValueError("bundled Cricket/NFL models require exactly their four declared sources")
-        revision = _project_revision()
-        bootstrap(state, install=install, lock=False)
-        results = ingest_fixtures(state, inputs, registry, lock=False)
-        sources = [{key: value for key, value in row.items() if key != "changed"} for row in results]
-        with connect_lake(state, read_only=True) as con:
-            before = int(con.execute("FROM ducklake_current_snapshot('lake')").fetchone()[0])
-        if (previous and previous.get("project_version") == VERSION
-                and previous.get("snapshot") == before
-                and _same_project(state, before, revision)
-                and not rebuild and all(not row["changed"] for row in results)):
-            if previous["sources"] != sources:
-                raise ValueError("approved snapshot sources changed")
-            _check_counts(state, previous)
-            return {"status": "unchanged", **previous}
+        return _build_locked(state, inputs, registry, install=install, rebuild=rebuild, mode=mode)
 
-        # A previous run's successful results must never approve this build.
-        report = _within(state, "dbt_target", "run_results.json")
-        report.unlink(missing_ok=True)
-        variables = json.dumps({"bundled_fixture": mode == "fixture"})
-        _dbt(state, "build", "--vars", variables, *(["--full-refresh"] if rebuild else []))
-        tests = _passed_tests(_read_json(report, limit=16 * 1024 * 1024), fixture=mode == "fixture")
-        with connect_lake(state, read_only=True) as con:
-            validated = int(con.execute("FROM ducklake_current_snapshot('lake')").fetchone()[0])
-        counts = _collect(state, validated)
-        if any(not count for count in counts.values()):
-            raise ValueError("refusing to approve an empty table")
-        metadata = {
-            "version": 1, "project_version": VERSION, "mode": mode, "snapshot": validated,
-            "passed_data_tests": tests,
-            "row_counts": counts, "sources": sources, "public_distribution": False,
-        }
-        _atomic(_within(state, "releases", f"{validated}.source.gz"), revision)
-        _json(_within(state, "releases", f"{validated}.json"), metadata)
-        _json(_within(state, "current.json"), metadata)
-        return {"status": "built", **metadata}
+
+def _build_locked(state: Path, inputs: Path, registry: Path | None,
+                  *, install: bool, rebuild: bool, mode: str) -> dict[str, Any]:
+    previous = _active(state)
+    if previous and previous.get("mode") != mode:
+        raise ValueError("fixture and operator builds require separate state directories")
+    if mode not in ("fixture", "operator") or (mode == "fixture") != (registry is None):
+        raise ValueError("use the bundled registry for fixtures and an explicit one for operators")
+    registered = {entry.table for entry in load_registry(registry)}
+    if registered != REQUIRED_SOURCES:
+        raise ValueError("bundled Cricket/NFL models require exactly their four declared sources")
+    revision = _project_revision()
+    bootstrap(state, install=install, lock=False)
+    results = ingest_fixtures(state, inputs, registry, lock=False)
+    sources = [{key: value for key, value in row.items() if key != "changed"} for row in results]
+    with connect_lake(state, read_only=True) as con:
+        before = int(con.execute("FROM ducklake_current_snapshot('lake')").fetchall()[0][0])
+    if (previous and previous.get("project_version") == VERSION
+            and previous.get("snapshot") == before
+            and _same_project(state, before, revision)
+            and not rebuild and all(not row["changed"] for row in results)):
+        if previous["sources"] != sources:
+            raise ValueError("approved snapshot sources changed")
+        _check_counts(state, previous)
+        return {"status": "unchanged", **previous}
+
+    # A previous run's successful results must never approve this build.
+    report = _within(state, "dbt_target", "run_results.json")
+    report.unlink(missing_ok=True)
+    variables = json.dumps({"bundled_fixture": mode == "fixture"})
+    _dbt(state, "build", "--vars", variables, *(["--full-refresh"] if rebuild else []))
+    tests = _passed_tests(_read_json(report, limit=16 * 1024 * 1024), fixture=mode == "fixture")
+    with connect_lake(state, read_only=True) as con:
+        validated = int(con.execute("FROM ducklake_current_snapshot('lake')").fetchall()[0][0])
+    counts = _collect(state, validated)
+    if any(not count for count in counts.values()):
+        raise ValueError("refusing to approve an empty table")
+    metadata = {
+        "version": 1, "project_version": VERSION, "mode": mode, "snapshot": validated,
+        "passed_data_tests": tests,
+        "row_counts": counts, "sources": sources, "public_distribution": False,
+    }
+    _atomic(_within(state, "releases", f"{validated}.source.gz"), revision)
+    _json(_within(state, "releases", f"{validated}.json"), metadata)
+    _json(_within(state, "current.json"), metadata)
+    return {"status": "built", **metadata}
 
 
 def export_dashboard(state: Path, destination: Path) -> dict[str, Any]:
@@ -286,6 +304,7 @@ def main(argv: list[str] | None = None) -> int:
     sub.choices["export-dashboard"].add_argument("--destination", type=Path, required=True)
     opts = parser.parse_args(argv)
     os.environ["FOUNDRY_STORAGE"] = opts.storage
+    result: dict[str, Any] | None
     try:
         if opts.command == "build":
             if bool(opts.inputs) != bool(opts.registry):

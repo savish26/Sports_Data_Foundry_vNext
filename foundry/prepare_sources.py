@@ -7,11 +7,11 @@ import json
 import math
 import re
 import sys
-from datetime import date
+from datetime import UTC, date, datetime
 from pathlib import Path
 from tempfile import TemporaryDirectory
 from typing import Any
-from zipfile import BadZipFile, ZipFile, ZipInfo
+from zipfile import ZIP_DEFLATED, ZIP_STORED, BadZipFile, ZipFile, ZipInfo
 
 import duckdb
 
@@ -110,13 +110,29 @@ def _nfl(games_path: Path, plays_path: Path, year: int, limit: int) -> tuple:
     return games, output, skipped
 
 
+def _member(archive: ZipFile, entry: ZipInfo) -> bytes:
+    if entry.compress_type not in (ZIP_STORED, ZIP_DEFLATED):
+        raise ValueError("unsupported Cricsheet compression")
+    if not 0 < entry.file_size <= MAX_MEMBER:
+        raise ValueError("invalid Cricsheet member size")
+    data = bytearray()
+    with archive.open(entry) as stream:
+        while chunk := stream.read(65536):
+            data.extend(chunk)
+            if len(data) > entry.file_size:
+                raise ValueError("Cricsheet member exceeds declared size")
+    if len(data) != entry.file_size:
+        raise ValueError("incomplete Cricsheet member")
+    return bytes(data)
+
+
 def _entries(archive: ZipFile, series: str, *, history: bool = False) -> list[ZipInfo]:
     if not re.fullmatch(r"[a-z0-9]+", series):
         raise ValueError("invalid Cricsheet competition slug")
     index = archive.getinfo("README.txt")
     if not 0 < index.file_size <= MAX_MEMBER:
         raise ValueError("invalid Cricsheet index")
-    text = archive.read(index).decode("utf-8")
+    text = _member(archive, index).decode("utf-8")
     urls = re.findall(r"https://cricsheet\.org/downloads/[^\s]+_json\.zip", text)
     if urls != [f"{CRICKET}/{series}_json.zip"]:
         raise ValueError("Cricsheet series does not match the archive README")
@@ -151,9 +167,7 @@ def _reason(info: dict, innings: list) -> str | None:
 def _deliveries(innings: list):
     play = 0
     for number, block in enumerate(innings, 1):
-        if block.get("forfeited") and "overs" not in block:
-            continue
-        for over in block["overs"]:
+        for over in block.get("overs", ()):
             for delivery in over["deliveries"]:
                 play += 1
                 extras = delivery.get("extras", {})
@@ -162,7 +176,12 @@ def _deliveries(innings: list):
                 # source kinds, but only count actual dismissals against the innings.
                 kinds = [w["kind"] for w in delivery.get("wickets", ())]
                 wickets = sum(k not in {"retired hurt", "retired not out"} for k in kinds)
-                if wickets > 10 or (wickets > 2 and kinds.count("retired out") < wickets - 1):
+                # The source sometimes records a second dismissal against the same ball.
+                ordinary = tuple(k for k in kinds if k not in {
+                    "retired out", "retired hurt", "retired not out",
+                })
+                grouped = {("caught", "timed out"), ("bowled", "timed out"), ("bowled", "run out")}
+                if wickets > 10 or (len(ordinary) > 1 and ordinary not in grouped):
                     raise ValueError("invalid grouped cricket dismissals")
                 yield (play, number, block["team"], over["over"], delivery["runs"]["total"],
                        legal, wickets, delivery["runs"]["batter"], delivery["runs"]["extras"],
@@ -184,6 +203,8 @@ def _project(game: str, info: dict, innings: list, deliveries: list) -> tuple:
         runs[batting] += value
         legal_balls[batting] += legal
         balls.append((game, play, inning, batting, bowling, value, str(legal).lower(), wickets))
+    if len({ball[2] for ball in balls}) != 2:
+        return None, [], "nonstandard_innings"
     if max(legal_balls.values()) > scheduled:
         return None, [], "over_scheduled_balls"
     day = date.fromisoformat(info["dates"][0])
@@ -196,7 +217,7 @@ def _cricket(path: Path, limit: int, series: str) -> tuple:
     excluded: dict[str, int] = {}
     with ZipFile(path.resolve(strict=True)) as archive:
         for entry in _entries(archive, series):
-            raw = json.loads(archive.read(entry))
+            raw = json.loads(_member(archive, entry))
             innings = raw["innings"]
             match, balls, reason = _project(entry.filename[:-5], raw["info"], innings,
                                             list(_deliveries(innings)))
@@ -242,7 +263,7 @@ def write_metadata(out: Path, games_path: Path, plays: dict[int, Path],
 
 def prepare(out: Path, games_path: Path, plays_path: Path, year: int,
             cricket_zip: Path, series: str, limit: int) -> dict[str, Any]:
-    if not 2002 <= year <= date.today().year or not 1 <= limit <= 400:
+    if not 2002 <= year <= datetime.now(UTC).date().year or not 1 <= limit <= 400:
         raise ValueError("year or match limit out of range")
     if out.exists():
         raise FileExistsError(f"destination already exists: {out}")

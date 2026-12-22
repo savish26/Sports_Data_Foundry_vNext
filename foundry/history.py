@@ -7,7 +7,7 @@ import json
 import re
 from collections import Counter
 from contextlib import ExitStack
-from datetime import date
+from datetime import UTC, datetime
 from pathlib import Path
 from zipfile import ZipFile
 
@@ -18,6 +18,7 @@ from .prepare_sources import (
     NFL,
     _deliveries,
     _entries,
+    _member,
     _nfl,
     _project,
     _sha,
@@ -29,6 +30,8 @@ MODEL_START = 2002
 
 
 def seasons(schedule: Path) -> list[int]:
+    if not 0 < schedule.stat().st_size <= 5_000_000:
+        raise ValueError("invalid schedule size")
     with duckdb.connect() as con:
         rows = con.execute("""
             select distinct season from read_parquet(?)
@@ -36,7 +39,7 @@ def seasons(schedule: Path) -> list[int]:
             order by season
         """, [str(schedule), FIRST_SEASON]).fetchall()
     years = [int(row[0]) for row in rows]
-    if (not years or years[-1] > date.today().year or years[-1] < MODEL_START
+    if (not years or years[-1] > datetime.now(UTC).date().year or years[-1] < MODEL_START
             or years != list(range(FIRST_SEASON, years[-1] + 1))):
         raise ValueError("missing or invalid NFL season sequence")
     return years
@@ -47,7 +50,7 @@ def _archive_nfl(con, schedule, paths, writers, counts, report):
     for year, path in paths.items():
         if con.execute(
             "select min(season), max(season) from read_parquet(?)", [str(path)]
-        ).fetchone() != (year, year):
+        ).fetchall()[0] != (year, year):
             raise ValueError(f"missing or inconsistent NFL season in {path.name}")
     con.execute("""
         create table archive.nfl_games as
@@ -65,11 +68,11 @@ def _archive_nfl(con, schedule, paths, writers, counts, report):
     if con.execute("""
         select count(*) from archive.nfl_games
         where (home_score is null) <> (away_score is null)
-    """).fetchone()[0]:
+    """).fetchall()[0][0]:
         raise ValueError("incomplete score in NFL schedule")
     if con.execute("""
         select count(*) from archive.nfl_plays anti join archive.nfl_games using (season, game_id)
-    """).fetchone()[0]:
+    """).fetchall()[0][0]:
         raise ValueError("NFL plays do not match the schedule")
     missing = con.execute("""
         select game_id, season from archive.nfl_games anti join archive.nfl_plays using(game_id)
@@ -80,7 +83,7 @@ def _archive_nfl(con, schedule, paths, writers, counts, report):
     report["nfl_completed_without_plays"] = [game for game, _ in missing]
     report["nfl_unscored_schedule_rows"] = con.execute(
         "select count(*) from archive.nfl_games where home_score is null"
-    ).fetchone()[0]
+    ).fetchall()[0][0]
     report["nfl_archive_only_seasons"] = list(range(FIRST_SEASON, MODEL_START))
     report["nfl_sources"] = [
         {"url": f"{NFL}/pbp/{path.name}", "sha256": _sha(path)} for path in paths.values()
@@ -98,11 +101,11 @@ def _archive_nfl(con, schedule, paths, writers, counts, report):
     completed = con.execute("""
         select count(*) from archive.nfl_games where season >= ? and home_score is not null
         and away_score is not null
-    """, [MODEL_START]).fetchone()[0]
+    """, [MODEL_START]).fetchall()[0][0]
     observed = con.execute("""
         select count(*) from archive.nfl_plays p join archive.nfl_games g using (game_id, season)
         where season >= ? and g.home_score is not null and g.away_score is not null
-    """, [MODEL_START]).fetchone()[0]
+    """, [MODEL_START]).fetchall()[0][0]
     if counts["raw_nfl_games"] != completed or counts["raw_nfl_plays"] + skipped != observed:
         raise ValueError("incomplete NFL schedule conversion")
 
@@ -119,14 +122,14 @@ def _archive_cricket(con, path, out, writers, counts, report):
         score_writer = csv.writer(sf)
         event_writer = csv.writer(ef)
         entries = _entries(archive, "all", history=True)
-        description = archive.read("README.txt").decode("utf-8")
+        description = _member(archive, archive.getinfo("README.txt")).decode("utf-8")
         withheld = re.search(r"([\d,]+) matches have been withheld", description)
         report["cricket_withheld_by_source"] = (
             int(withheld[1].replace(",", "")) if withheld else None
         )
         for entry in entries:
             game = entry.filename[:-5]
-            data = json.loads(archive.read(entry))
+            data = json.loads(_member(archive, entry))
             info, innings = data["info"], data["innings"]
             deliveries = list(_deliveries(innings))
             match, balls, reason = _project(game, info, innings, deliveries)
@@ -190,16 +193,16 @@ def _archive_cricket(con, path, out, writers, counts, report):
             from archive.cricket_deliveries group by all
         )
         select i.*, case when not forfeited then
-                   delivery_runs + penalty_before + penalty_after end as runs,
-               legal_balls, wickets
+                   coalesce(delivery_runs, 0) + penalty_before + penalty_after end as runs,
+               coalesce(legal_balls, 0) as legal_balls, coalesce(wickets, 0) as wickets
         from archive.cricket_innings i left join totals using(game_id, inning, batting_team)
     """)
     report["cricket_innings"] = con.execute(
         "select count(*) from archive.cricket_innings"
-    ).fetchone()[0]
+    ).fetchall()[0][0]
     if report["cricket_innings"] != con.execute(
         "select sum(innings) from archive.cricket_matches"
-    ).fetchone()[0]:
+    ).fetchall()[0][0]:
         raise ValueError("incomplete cricket innings archive")
     bad = con.execute("""
         with grouped as (
@@ -208,14 +211,14 @@ def _archive_cricket(con, path, out, writers, counts, report):
         )
         select count(*) from archive.cricket_matches full join grouped using (game_id)
         where deliveries is null or deliveries <> coalesce(n, 0) or first_play <> 1 or last_play <> n
-    """).fetchone()[0]
+    """).fetchall()[0][0]
     if bad or counts["raw_cricket_matches"] + sum(excluded.values()) != len(entries):
         raise ValueError("Cricsheet delivery or match reconciliation failed")
     report["excluded_cricket_matches"] = dict(excluded)
     report["cricket_formats"] = dict(con.execute(
         "select match_type, count(*) from archive.cricket_matches group by match_type"
     ).fetchall())
-    if total_balls != con.execute("select count(*) from archive.cricket_deliveries").fetchone()[0]:
+    if total_balls != con.execute("select count(*) from archive.cricket_deliveries").fetchall()[0][0]:
         raise ValueError("incomplete cricket delivery archive")
 
 
@@ -226,8 +229,10 @@ def convert(sources: Path, out: Path, database: Path) -> dict:
     out.mkdir()
     schedule, cricket = sources / "games.parquet", sources / "all_json.zip"
     paths = {year: sources / f"play_by_play_{year}.parquet" for year in seasons(schedule)}
-    counts = Counter()
-    report = {
+    if any(not 0 < path.stat().st_size <= 100_000_000 for path in paths.values()):
+        raise ValueError("invalid play-by-play file size")
+    counts: Counter[str] = Counter()
+    report: dict = {
         "scope": "Cricsheet all formats and nflverse from 1999. Features for standard T20 and NFL from 2002.",
         "attribution": [
             "Cricsheet https://cricsheet.org/ ODC-By-1.0 https://opendatacommons.org/licenses/by/1-0/",
@@ -235,7 +240,7 @@ def convert(sources: Path, out: Path, database: Path) -> dict:
         ],
         "transformations": "Selected fields, standardized NFL franchise codes, computed scores and derived features.",
     }
-    settings = {"threads": 2, "memory_limit": "2GB"}
+    settings: dict = {"threads": 2, "memory_limit": "2GB"}
     with duckdb.connect(str(database), config=settings) as con, ExitStack() as stack:
         con.execute("set enable_progress_bar = false")
         con.execute("create schema archive")
@@ -252,10 +257,10 @@ def convert(sources: Path, out: Path, database: Path) -> dict:
             number, first, last = con.execute(
                 f"select count(*), min(event_date), max(event_date) from archive.{table}"
                 + (" where home_score is not null and away_score is not null" if sport == "nfl" else "")
-            ).fetchone()
+            ).fetchall()[0]
             report["archive"][sport] = {
                 "games": number, "from": first.isoformat(), "through": last.isoformat(),
-                "events": con.execute(f"select count(*) from archive.{child}").fetchone()[0],
+                "events": con.execute(f"select count(*) from archive.{child}").fetchall()[0][0],
             }
     if set(counts) != set(HEADERS) or not all(counts.values()):
         raise ValueError("empty history conversion")

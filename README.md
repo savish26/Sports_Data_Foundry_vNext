@@ -33,6 +33,8 @@ with duckdb.connect("sports.duckdb", read_only=True) as db:
 | `gold.game_team_features`, `gold.events_ml`, `gold.nfl_pregame_elo` | Prior-day team history, event state and NFL pregame ratings. Columns beginning with `label_` are outcomes. |
 | `main.foundry_release` | Approved build record, upstream URLs, source hashes, transformations and coverage. |
 
+For NFL, points_before is the combined score of both teams before the play. For cricket, it is the batting team’s score before the delivery in the current innings.
+
 The archive includes selected fields for all available records. Coverage ends at each provider's latest published data. Some cricket matches are withheld by Cricsheet and some early NFL games have no published plays. See `summary.json` for those counts and IDs. `archive.cricket_matches.model_exclusion` identifies matches outside the T20 model rules. Cricket team order is nominal. Historical corrections can change earlier rows in later releases.
 
 ## Cite and reuse
@@ -40,6 +42,10 @@ The archive includes selected fields for all available records. Coverage ends at
 For reproducible work, cite **savish26, Sports Data Foundry, Cricket and NFL database**, the exact [dated release](https://github.com/savish26/Sports_Data_Foundry_vNext/releases) and its URL. Record the database SHA-256 from the included `summary.json`. You can verify the ZIP with the release's [SHA256SUMS](https://github.com/savish26/Sports_Data_Foundry_vNext/releases/latest/download/SHA256SUMS).
 
 Credit [Cricsheet](https://cricsheet.org/) under [ODC-By 1.0](https://opendatacommons.org/licenses/by/1-0/) and [nflverse](https://github.com/nflverse/nflverse-data) under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). We selected fields, standardized NFL franchise codes, reconciled scores and calculated features. See [data licenses and attribution](DATA_LICENSES.md) for details.
+
+## Code license
+
+The [MIT license](LICENSE) covers the project code only. The [data licenses](DATA_LICENSES.md) apply to the databases and source records.
 
 ## Build it yourself
 

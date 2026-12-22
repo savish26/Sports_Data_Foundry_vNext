@@ -7,9 +7,10 @@ from zipfile import ZipFile
 import duckdb
 import pytest
 
-from foundry import daily
+from foundry import cli, daily
 from foundry.history import seasons
 from foundry.prepare_sources import CRICKET, _deliveries, _sha
+from scripts import package_release
 
 
 def _sources(folder: Path) -> None:
@@ -79,8 +80,24 @@ def test_daily_coverage_noop_and_recovery(tmp_path: Path, monkeypatch: pytest.Mo
             select model_exclusion from archive.cricket_matches where game_id='2'
         """).fetchone() == ("other_format",)
 
+    package_release.package(state, tmp_path / "release")
+    with ZipFile(tmp_path / "release" / "sports-database.zip") as z:
+        assert z.read("summary.json") == (tmp_path / "release" / "summary.json").read_bytes()
+        assert "DATA_LICENSES.md" in z.namelist()
+    monkeypatch.setattr(package_release, "MAX_ASSET_BYTES", 1)
+    with pytest.raises(ValueError, match="2 GiB"):
+        package_release.package(state, tmp_path / "oversized")
     again = daily.refresh(state, source, install=False)
     assert again == {**result, "status": "unchanged"}
+    # A corrected schedule removes the final game. Incremental Gold must drop both team rows.
+    with duckdb.connect() as db:
+        db.sql("from read_parquet(?) where season < 2003", params=[str(source / "games.parquet")]).write_parquet(
+            str(source / "corrected.parquet"))
+    (source / "corrected.parquet").replace(source / "games.parquet")
+    again = daily.refresh(state, source, install=False)
+    assert again["row_counts"]["gold.game_team_features"] == 4
+    assert again["snapshot"] > result["snapshot"]
+    result = again
     approved = (state / "current.json").read_bytes()
     # The next upstream delivery is incomplete. Neither approved file may be replaced.
     with ZipFile(source / "all_json.zip", "w") as archive:
@@ -122,3 +139,43 @@ def test_daily_rejects_remote_storage_and_viewer(tmp_path, monkeypatch):
     with pytest.raises(ValueError, match="local storage"):
         daily.refresh(tmp_path / "lake", None, install=False)
     assert not (tmp_path / "lake").exists()
+
+
+def test_refresh_owns_state_lock(tmp_path, monkeypatch):
+    source, state = tmp_path / "inputs", tmp_path / "state"
+    _sources(source)
+
+    def during_refresh(*args):
+        with pytest.raises(RuntimeError, match=r"writer\.lock"):
+            cli.build(state, source, None, install=False, rebuild=False, mode="fixture")
+        raise ValueError("stop after lock check")
+
+    monkeypatch.setattr(daily, "_current", during_refresh)
+    with pytest.raises(ValueError, match="stop after"):
+        daily.refresh(state, source, install=False)
+    assert not (state / ".writer.lock").exists()
+
+
+def test_empty_penalty_innings_through_conversion(tmp_path):
+    source = tmp_path / "inputs"
+    _sources(source)
+    with ZipFile(source / "all_json.zip", "a") as z:
+        data = json.loads(z.read("wi_1.json"))
+        data["innings"][0] = {"team": "A", "penalty_runs": {"pre": 5}}
+        z.writestr("3.json", json.dumps(data))
+        data["innings"][0] = {"team": "A", "overs": []}
+        z.writestr("4.json", json.dumps(data))
+        readme = z.read("README.txt").decode()
+        files = {n: z.read(n) for n in z.namelist() if n != "README.txt"}
+    with ZipFile(source / "all_json.zip", "w") as z:
+        for name, payload in files.items():
+            z.writestr(name, payload)
+        z.writestr("README.txt", readme + "2020-01-01 - T20 - 3 - A vs B\n2020-01-01 - T20 - 4 - A vs B\n")
+    db = tmp_path / "candidate.duckdb"
+    report = daily.convert(source, tmp_path / "out", db)
+    assert report["rows"]["raw_cricket_matches"] == 1
+    with duckdb.connect(str(db), read_only=True) as con:
+        assert con.execute("""
+            select runs, legal_balls from archive.cricket_scores
+            where game_id in ('3','4') and inning=1 order by game_id
+        """).fetchall() == [(5, 0), (0, 0)]

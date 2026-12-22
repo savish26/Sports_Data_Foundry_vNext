@@ -4,7 +4,7 @@ import csv
 import hashlib
 import json
 import sys
-from datetime import date
+from datetime import UTC, date, datetime
 from pathlib import Path
 from zipfile import ZipFile
 
@@ -30,7 +30,7 @@ def test_missing_input_has_clean_cli_error(
 
 
 @pytest.mark.parametrize(("year", "limit"), [
-    (1998, 14), (date.today().year + 1, 14), (2024, 0), (2024, 401),
+    (1998, 14), (datetime.now(UTC).date().year + 1, 14), (2024, 0), (2024, 401),
 ])
 def test_canary_bounds_checked_before_reading(tmp_path: Path, year: int, limit: int) -> None:
     with pytest.raises(ValueError, match="out of range"):

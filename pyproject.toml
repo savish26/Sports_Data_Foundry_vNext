@@ -8,4 +8,18 @@ target-version = "py312"
 line-length = 100
 
 [tool.ruff.lint]
-select = ["E4", "E7", "E9", "F", "I", "B", "UP", "SIM", "RUF"]
+select = ["E4", "E7", "E9", "F", "I", "B", "UP", "SIM", "RUF", "S", "DTZ"]
+
+[tool.ruff.lint.per-file-ignores]
+"tests_*/**" = ["S101", "S105"]
+# Tests invoke the active Python interpreter and use numeric snapshot IDs.
+"tests_integration/test_releases.py" = ["S603", "S608"]
+# dbt and curl run via fixed argv lists. SQL uses validated identifiers,
+# fixed schema names and integer snapshot numbers. Values use parameters.
+"foundry/cli.py" = ["S603", "S608"]
+"foundry/daily.py" = ["S603", "S608"]
+"foundry/platform.py" = ["S608"]
+"foundry/history.py" = ["S608"]
+"foundry/portable.py" = ["S608"]
+# Fixed HTTPS extension repository with redirects disabled.
+"foundry/extensions.py" = ["S310"]

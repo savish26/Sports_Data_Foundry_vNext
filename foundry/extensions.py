@@ -37,7 +37,7 @@ def _stream(src, dst, limit: int, deadline: float) -> None:
 
 
 def install(con: duckdb.DuckDBPyConnection, directory: Path) -> None:
-    version, platform = con.execute("SELECT version(), platform FROM pragma_platform()").fetchone()
+    version, platform = con.execute("SELECT version(), platform FROM pragma_platform()").fetchall()[0]
     if version != VERSION or not re.fullmatch(r"[a-z0-9_]{1,80}", platform):
         raise RuntimeError(f"expected signed extension for {VERSION}, found {version}/{platform}")
     cache = directory / version / platform
