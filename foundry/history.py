@@ -6,8 +6,10 @@ import csv
 import json
 import re
 from collections import Counter
+from collections.abc import Callable
 from contextlib import ExitStack
 from datetime import UTC, datetime
+from functools import cache
 from pathlib import Path
 from zipfile import ZipFile
 
@@ -45,7 +47,7 @@ def seasons(schedule: Path) -> list[int]:
     return years
 
 
-def _archive_nfl(con, schedule, paths, writers, counts, report):
+def _archive_nfl(con, schedule, paths, writers, counts, report, digest):
     # The earliest three seasons are archive-only. Verify their identity too.
     for year, path in paths.items():
         if con.execute(
@@ -86,7 +88,7 @@ def _archive_nfl(con, schedule, paths, writers, counts, report):
     ).fetchall()[0][0]
     report["nfl_archive_only_seasons"] = list(range(FIRST_SEASON, MODEL_START))
     report["nfl_sources"] = [
-        {"url": f"{NFL}/pbp/{path.name}", "sha256": _sha(path)} for path in paths.values()
+        {"url": f"{NFL}/pbp/{path.name}", "sha256": digest(path)} for path in paths.values()
     ]
     skipped = 0
     for year, path in paths.items():
@@ -222,7 +224,8 @@ def _archive_cricket(con, path, out, writers, counts, report):
         raise ValueError("incomplete cricket delivery archive")
 
 
-def convert(sources: Path, out: Path, database: Path) -> dict:
+def convert(sources: Path, out: Path, database: Path, *,
+            digest: Callable[[Path], str] = _sha) -> dict:
     """Write only to an empty candidate location. Callers own staging and promotion."""
     if database.exists():
         raise FileExistsError(database)
@@ -231,6 +234,8 @@ def convert(sources: Path, out: Path, database: Path) -> dict:
     paths = {year: sources / f"play_by_play_{year}.parquet" for year in seasons(schedule)}
     if any(not 0 < path.stat().st_size <= 100_000_000 for path in paths.values()):
         raise ValueError("invalid play-by-play file size")
+    # The archive and the registry share NFL assets. Never cache across conversions.
+    source_digest = cache(digest)
     counts: Counter[str] = Counter()
     report: dict = {
         "scope": "Cricsheet all formats and nflverse from 1999. Features for standard T20 and NFL from 2002.",
@@ -249,7 +254,7 @@ def convert(sources: Path, out: Path, database: Path) -> dict:
             stream = stack.enter_context((out / f"{table}.csv").open("x", encoding="utf-8", newline=""))
             writers[table] = csv.writer(stream, lineterminator="\n")
             writers[table].writerow(header.split())
-        _archive_nfl(con, schedule, paths, writers, counts, report)
+        _archive_nfl(con, schedule, paths, writers, counts, report, source_digest)
         _archive_cricket(con, cricket, out, writers, counts, report)
         report["archive"] = {}
         for sport, table, child in (("nfl", "nfl_games", "nfl_plays"),
@@ -266,5 +271,5 @@ def convert(sources: Path, out: Path, database: Path) -> dict:
         raise ValueError("empty history conversion")
     report["rows"] = dict(counts)
     write_metadata(out, schedule, {y: p for y, p in paths.items() if y >= MODEL_START},
-                   cricket, "all", report)
+                   cricket, "all", report, digest=source_digest)
     return report
