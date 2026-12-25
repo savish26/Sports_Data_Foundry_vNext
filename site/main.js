@@ -1,47 +1,70 @@
-import * as duckdb from "@duckdb/duckdb-wasm";
-import wasm from "@duckdb/duckdb-wasm/dist/duckdb-mvp.wasm?url";
-import workerUrl from "@duckdb/duckdb-wasm/dist/duckdb-browser-mvp.worker.js?url";
-
 const status = document.querySelector("#status");
+const button = document.querySelector("#query");
 const body = document.querySelector("#counts");
 
-async function showCounts() {
-  const worker = new Worker(workerUrl);
-  const db = new duckdb.AsyncDuckDB(new duckdb.VoidLogger(), worker);
-  try {
-    await db.instantiate(wasm);
-    const input = new URL("data/sports_summary.parquet", document.baseURI);
-    const response = await fetch(input, { credentials: "omit" });
-    if (!response.ok || Number(response.headers.get("Content-Length")) > 1_000_000) {
-      throw new Error("Fixture file was not available within the size limit.");
-    }
-    const bytes = await response.arrayBuffer();
-    if (bytes.byteLength > 1_000_000) throw new Error("Fixture file is too large.");
-    await db.registerFileBuffer("sports_summary.parquet", new Uint8Array(bytes));
-    const connection = await db.connect();
-    try {
-      const rows = await connection.query(
-        "SELECT sport, season, games FROM read_parquet('sports_summary.parquet') ORDER BY sport, season",
-      );
-      for (const row of rows) {
-        const tr = document.createElement("tr");
-        for (const value of [row.sport, row.season, row.games]) {
-          const td = document.createElement("td");
-          td.textContent = String(value);
-          tr.append(td);
-        }
-        body.append(tr);
-      }
-      document.querySelector("table").hidden = false;
-      status.textContent = "Loaded " + rows.numRows + " sport-season rows.";
-    } finally {
-      await connection.close();
-    }
-  } finally {
-    await db.terminate();
+async function fixture(filename, limit) {
+  const input = new URL("data/" + filename, document.baseURI);
+  const response = await fetch(input, { credentials: "omit" });
+  if (!response.ok || !response.body || Number(response.headers.get("Content-Length")) > limit) {
+    throw new Error("Fixture file was not available within the size limit.");
   }
+  // Enforce the decoded byte limit even on compressed or chunked responses.
+  const reader = response.body.getReader();
+  const chunks = [];
+  let size = 0;
+  while (true) {
+    const { value, done } = await reader.read();
+    if (done) break;
+    size += value.byteLength;
+    if (size > limit) {
+      await reader.cancel();
+      throw new Error("Fixture file is too large.");
+    }
+    chunks.push(value);
+  }
+  return new Blob(chunks);
 }
 
-showCounts().catch(() => {
-  status.textContent = "Could not load the fixture data. Export a fixture snapshot and serve this folder over HTTP.";
+function showCounts(rows, source) {
+  if (!Array.isArray(rows) || !rows.length) throw new Error("Missing fixture counts.");
+  const rendered = document.createDocumentFragment();
+  for (const row of rows) {
+    if (!Array.isArray(row) || row.length !== 3 || typeof row[0] !== "string" ||
+        !Number.isSafeInteger(row[1]) || !Number.isSafeInteger(row[2]) || row[2] < 1) {
+      throw new Error("Invalid fixture count.");
+    }
+    const tr = document.createElement("tr");
+    for (const value of row) {
+      const td = document.createElement("td");
+      td.textContent = String(value);
+      tr.append(td);
+    }
+    rendered.append(tr);
+  }
+  body.replaceChildren(rendered);
+  document.querySelector("table").hidden = false;
+  status.textContent = "Loaded " + rows.length + " sport-season rows from " + source + ".";
+}
+
+button.addEventListener("click", async () => {
+  button.disabled = true;
+  status.textContent = "Loading DuckDB and querying Parquet…";
+  try {
+    const file = await fixture("sports_summary.parquet", 1_000_000);
+    const { queryCounts } = await import("./parquet.js");
+    showCounts(await queryCounts(new Uint8Array(await file.arrayBuffer())), "Parquet");
+  } catch {
+    status.textContent = "Could not query the Parquet fixture. Check the export and try again.";
+  } finally {
+    button.disabled = false;
+  }
 });
+
+try {
+  const summary = await fixture("sports_summary.json", 16_384);
+  showCounts(JSON.parse(await summary.text()), "JSON");
+} catch {
+  status.textContent = "The summary is unavailable. You can still query the Parquet fixture.";
+} finally {
+  button.disabled = false;
+}

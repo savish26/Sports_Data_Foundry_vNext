@@ -276,6 +276,7 @@ def export_dashboard(state: Path, destination: Path) -> dict[str, Any]:
     dest = destination.resolve()
     dest.mkdir(parents=True, exist_ok=True)
     target = _within(dest, "sports_summary.parquet")
+    summary = _within(dest, "sports_summary.json")
     query = f"""
         SELECT sport, season, COUNT(*)::INTEGER AS games
         FROM lake.silver.games AT (VERSION => {snapshot})
@@ -283,9 +284,16 @@ def export_dashboard(state: Path, destination: Path) -> dict[str, Any]:
     """
     with tempfile.TemporaryDirectory(dir=dest) as temporary:
         tmp = Path(temporary) / target.name
+        preview = Path(temporary) / summary.name
         with connect_lake(state, read_only=True) as con:
             con.sql(query).write_parquet(str(tmp), compression="zstd")
+            # Both viewer modes use the exact same fixture-only aggregate.
+            rows = con.read_parquet(str(tmp)).fetchall()
+        preview.write_text(json.dumps(rows, separators=(",", ":"), allow_nan=False), encoding="utf-8")
+        if tmp.stat().st_size > 1_000_000 or preview.stat().st_size > 16_384:
+            raise ValueError("fixture export exceeds the viewer size limit")
         os.replace(tmp, target)
+        os.replace(preview, summary)
     return {"status": "exported", "snapshot": snapshot, "file": str(target)}
 
 

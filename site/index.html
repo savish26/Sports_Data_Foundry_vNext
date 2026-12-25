@@ -11,13 +11,15 @@
   <main>
     <p class="eyebrow">Sports Data Foundry / vNext</p>
     <h1>Fixture viewer</h1>
-    <p>This preview queries a synthetic Parquet file in your browser. No real games or account credentials are included.</p>
-    <p id="status" role="status" aria-live="polite">Loading DuckDB-WASM…</p>
+    <p>These counts come from synthetic games. No real games or account credentials are included.</p>
+    <p id="status" role="status" aria-live="polite">Loading fixture counts…</p>
     <table hidden>
       <caption>Fixture game counts</caption>
       <thead><tr><th scope="col">Sport</th><th scope="col">Season</th><th scope="col">Games</th></tr></thead>
       <tbody id="counts"></tbody>
     </table>
+    <p id="query-help">To check the counts in your browser, load DuckDB and query the same data in Parquet.</p>
+    <button type="button" id="query" aria-describedby="query-help" disabled>Query Parquet with DuckDB</button>
   </main>
   <script type="module" src="./main.js"></script>
 </body>
