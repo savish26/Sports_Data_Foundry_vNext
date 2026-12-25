@@ -142,6 +142,13 @@ installed cache, set FOUNDRY_EXTENSION_DIRECTORY to its absolute path.
   python -m compileall -q conftest.py foundry scripts tests_platform tests_integration
   python -m pytest -q
 
+For a short feedback loop, run the relevant test file as you edit, for example
+`python -m pytest -q tests_platform/test_prepare_sources.py`. To check Python
+changes without the full dbt builds, run `python -m pytest -q -m "not integration"`.
+Use the full command above before submitting. CI still exercises both operating
+systems. Its caches contain package downloads only. Each job installs from the
+lockfiles and builds its own fixture state.
+
 Read data
 ---------
 For application readers, always use current.json's approved snapshot, not the
