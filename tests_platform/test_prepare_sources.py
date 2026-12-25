@@ -75,6 +75,47 @@ def _match() -> dict:
     }
 
 
+def test_nfl_validates_chronology_across_batches(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    games, plays = _nfl_files(tmp_path)
+    expected = adapter._nfl(games, plays, 2024, 400)
+    monkeypatch.setattr(adapter, "NFL_BATCH_SIZE", 1)
+    assert adapter._nfl(games, plays, 2024, 400) == expected
+
+    duplicate = tmp_path / "duplicate.parquet"
+    with duckdb.connect() as db:
+        db.sql("""
+            with plays as (select * from read_parquet(?))
+            select * from plays union all select * from plays where play_id = 10
+        """, params=[str(plays)]).write_parquet(str(duplicate))
+    with pytest.raises(ValueError, match="chronology"):
+        adapter._nfl(games, duplicate, 2024, 400)
+
+
+def test_cricket_sample_keeps_earliest_matches_and_counts_late_exclusions(tmp_path: Path) -> None:
+    path = tmp_path / "wpl_json.zip"
+    with ZipFile(path, "w") as archive:
+        archive.writestr("README.txt", f"{adapter.CRICKET}/wpl_json.zip\n")
+        for game, day in enumerate([3, 2, 1, 1, 1, 3], 1):
+            match = _match()
+            match["info"]["dates"] = [f"2024-01-{day:02d}"]
+            if game == 6:
+                match["info"]["match_type"] = "ODI"
+            archive.writestr(f"{game}.json", json.dumps(match))
+    games, balls, excluded = adapter._cricket(path, 2, "wpl")
+    assert [game[0] for game in games] == ["3", "4"]
+    assert [ball[0] for ball in balls] == ["3"] * 3 + ["4"] * 3
+    assert excluded == {"other_format": 1}
+
+
+def test_wicket_free_deliveries_handle_absent_and_empty_lists() -> None:
+    innings = _match()["innings"]
+    delivery = innings[0]["overs"][0]["deliveries"][0]
+    first = next(adapter._deliveries(innings))
+    assert first[5:7] == (False, 0) and first[-1] is None
+    delivery["wickets"] = []
+    assert next(adapter._deliveries(innings)) == first
+
+
 def test_canary_binds_archive_normalizes_aliases_and_writes_provenance(tmp_path: Path) -> None:
     games, plays = _nfl_files(tmp_path)
     source, out = tmp_path / "input.zip", tmp_path / "converted"
