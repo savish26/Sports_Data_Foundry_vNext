@@ -97,7 +97,7 @@ Official files or the bundled synthetic fixtures
   -> typed dbt Silver game and event tables and quality checks
   -> chronological dbt Gold tables and quality checks
   -> approved DuckLake snapshot pointer
-  -> optional fixture-only DuckDB-WASM viewer
+  -> optional fixture viewer with on-demand DuckDB-WASM queries
 
 DuckDB 2.0.1 is pinned. DuckLake stores table files as ZSTD Parquet.
 A SHA-256 digest identifies each Bronze object and records upstream provenance.
@@ -177,7 +177,7 @@ models/gold/              Prior-day rolling features, NFL Elo, and cricket state
 tests_platform/           Registry, locking, storage, and provenance tests.
 tests_integration/        Repeat run, failed update, and approved snapshot read.
 tests_sql/                Domain, referential, score, and date checks.
-site/                     Fixture-only DuckDB-WASM static viewer.
+site/                     Static fixture viewer with an optional Parquet query.
 .github/workflows/        Checks, daily refresh, canary and manual fixture Pages.
 reports/                  Exact measured counts and verification outcomes.
 
@@ -236,7 +236,12 @@ Use Node.js 24. The smoke test uses Chrome or CHROME_PATH. Open the preview
 URL shown by Vite. The built site/dist folder is
 relative-path safe for GitHub Pages. Publish only that folder from a separate,
 approved Pages workflow. The export command refuses all operator states and
-includes only sport/season counts. Browser queries do not use R2 credentials.
+includes only sport/season counts. Publish sports_summary.json and
+sports_summary.parquet together. The viewer loads the JSON counts first.
+Choose "Query Parquet with DuckDB" to load DuckDB-WASM and query the Parquet
+file in the browser. This also works if the JSON preview is unavailable.
+The optional query and its smoke test may download the Parquet extension
+from extensions.duckdb.org. Browser queries do not use R2 credentials.
 
 Operations and readiness
 ------------------------

@@ -7,3 +7,5 @@ p { max-width: 62ch; line-height: 1.6; }
 table { width: 100%; border-collapse: collapse; margin-top: 2rem; }
 caption { text-align: left; font-weight: 600; padding-bottom: .75rem; }
 th, td { border-bottom: 1px solid gray; padding: .75rem; text-align: left; }
+button { font: inherit; padding: .65rem 1rem; }
+button:enabled { cursor: pointer; }
