@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import argparse
+import collections.abc
 import csv
 import hashlib
 import json
@@ -233,7 +234,9 @@ def _cricket(path: Path, limit: int, series: str) -> tuple:
 
 
 def write_metadata(out: Path, games_path: Path, plays: dict[int, Path],
-                   cricket_zip: Path, series: str, report: dict) -> None:
+                   cricket_zip: Path, series: str, report: dict, *,
+                   digest: collections.abc.Callable[[Path], str] = _sha) -> None:
+    cricket_digest = digest(cricket_zip)
     config = []
     for sport in ("cricket", "nfl"):
         sources = []
@@ -243,12 +246,12 @@ def write_metadata(out: Path, games_path: Path, plays: dict[int, Path],
             item: dict[str, Any] = {"table": table, "file": f"{table}.csv"}
             if sport == "cricket":
                 item.update(ref=f"{CRICKET}/{series}_json.zip", license="ODC-By-1.0",
-                            upstream_sha256=_sha(cricket_zip))
+                            upstream_sha256=cricket_digest)
             elif table == "raw_nfl_games":
                 item.update(ref=f"{NFL}/schedules/games.parquet", license="CC-BY-4.0",
-                            upstream_sha256=_sha(games_path))
+                            upstream_sha256=digest(games_path))
             else:
-                assets = [{"url": f"{NFL}/pbp/play_by_play_{year}.parquet", "sha256": _sha(path)}
+                assets = [{"url": f"{NFL}/pbp/play_by_play_{year}.parquet", "sha256": digest(path)}
                           for year, path in sorted(plays.items())]
                 item.update(ref=assets, license="CC-BY-4.0")
                 if len(assets) == 1:

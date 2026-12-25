@@ -1,6 +1,8 @@
 from __future__ import annotations
 
+import hashlib
 import json
+from collections import Counter
 from pathlib import Path
 from zipfile import ZipFile
 
@@ -107,6 +109,38 @@ def test_daily_coverage_noop_and_recovery(tmp_path: Path, monkeypatch: pytest.Mo
     assert (state / "current.json").read_bytes() == approved
     assert _sha(target) == result["sha256"]
     assert json.loads((state / "daily" / "summary.json").read_bytes()) == again
+
+
+def test_refresh_reuses_preflight_but_detects_source_changes(tmp_path, monkeypatch):
+    source, state = tmp_path / "inputs", tmp_path / "state"
+    _sources(source)
+    original = daily._manifest(source)
+    reads = Counter()
+    file_digest = hashlib.file_digest
+
+    def track(stream, *args, **kwargs):
+        path = Path(stream.name)
+        if path.parent == source:
+            reads[path.name] += 1
+        return file_digest(stream, *args, **kwargs)
+
+    convert = daily.convert
+
+    def mutate_after_conversion(*args, **kwargs):
+        report = convert(*args, **kwargs)
+        assert [asset["sha256"] for asset in report["nfl_sources"]] == [
+            original[f"play_by_play_{year}.parquet"] for year in range(1999, 2004)
+        ]
+        assert reads == dict.fromkeys(original, 1)
+        (source / "all_json.zip").write_bytes(b"replaced")
+        return report
+
+    monkeypatch.setattr(hashlib, "file_digest", track)
+    monkeypatch.setattr(daily, "convert", mutate_after_conversion)
+    with pytest.raises(ValueError, match="source files changed during conversion"):
+        daily.refresh(state, source, install=False)
+    assert reads == dict.fromkeys(original, 2)
+    assert not (state / "daily" / "sports.duckdb").exists()
 
 
 def test_no_season_gap(tmp_path: Path) -> None:

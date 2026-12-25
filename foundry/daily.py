@@ -120,7 +120,9 @@ def refresh(state: Path, sources: Path | None, *, install: bool) -> dict:
         if result is None:
             candidate, inputs = work / "candidate.duckdb", work / "input"
             print("Converting and reconciling source history", file=sys.stderr, flush=True)
-            report = convert(sources, inputs, candidate)
+            # All daily inputs are direct children of this one source directory.
+            # Reuse their preflight hashes only until the independent recheck below.
+            report = convert(sources, inputs, candidate, digest=lambda path: manifest[path.name])
             if manifest != _manifest(sources):
                 raise ValueError("source files changed during conversion")
             report["source_files"] = manifest
