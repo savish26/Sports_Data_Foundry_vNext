@@ -3,10 +3,12 @@ from __future__ import annotations
 import argparse
 import csv
 import hashlib
+import heapq
 import json
 import math
 import re
 import sys
+from collections.abc import Iterable
 from datetime import UTC, date, datetime
 from pathlib import Path
 from tempfile import TemporaryDirectory
@@ -20,6 +22,7 @@ from .registry import load_registry
 NFL = "https://github.com/nflverse/nflverse-data/releases/download"
 CRICKET = "https://cricsheet.org/downloads"
 MAX_MEMBER = 3_000_000
+NFL_BATCH_SIZE = 2048
 HEADERS = {
     "raw_nfl_games": "game_id season event_date home_team away_team home_score away_score",
     "raw_nfl_plays": (
@@ -59,7 +62,7 @@ def _nfl(games_path: Path, plays_path: Path, year: int, limit: int) -> tuple:
                  for k, y, d, h, a, hs, aws in schedules]
         if not games:
             raise ValueError(f"no completed NFL schedule rows for {year}")
-        rows = db.execute("""
+        db.execute("""
             WITH source AS (
                 SELECT game_id, play_id, order_sequence, posteam, defteam, sp, epa,
                        play_type, two_point_attempt, down, yardline_100,
@@ -74,7 +77,17 @@ def _nfl(games_path: Path, plays_path: Path, year: int, limit: int) -> tuple:
             FROM source
             WINDOW w AS (PARTITION BY game_id ORDER BY order_sequence, play_id)
             ORDER BY game_id, order_sequence, play_id
-        """, [str(plays_path), year, [g[0] for g in games]]).fetchall()
+        """, [str(plays_path), year, [g[0] for g in games]])
+        return _validate_plays(games, _play_rows(db))
+
+
+def _play_rows(db: duckdb.DuckDBPyConnection):
+    # Bound raw rows in Python while keeping one chronology across batch boundaries.
+    while batch := db.fetchmany(NFL_BATCH_SIZE):
+        yield from batch
+
+
+def _validate_plays(games: list, rows: Iterable[tuple]) -> tuple:
     teams = {g[0]: (g[3], g[4]) for g in games}
     output: list[tuple] = []
     sequence: dict[str, int] = {}
@@ -164,28 +177,33 @@ def _reason(info: dict, innings: list) -> str | None:
     return None
 
 
+def _dismissals(records: list) -> tuple[int, str | None]:
+    # A single entry can include multiple retirements. Preserve all source
+    # kinds, but only count actual dismissals against the innings.
+    kinds = [w["kind"] for w in records]
+    wickets = sum(k not in {"retired hurt", "retired not out"} for k in kinds)
+    ordinary = tuple(k for k in kinds if k not in {
+        "retired out", "retired hurt", "retired not out",
+    })
+    grouped = {("caught", "timed out"), ("bowled", "timed out"), ("bowled", "run out")}
+    if wickets > 10 or (len(ordinary) > 1 and ordinary not in grouped):
+        raise ValueError("invalid grouped cricket dismissals")
+    return wickets, json.dumps(kinds) if kinds else None
+
+
 def _deliveries(innings: list):
     play = 0
     for number, block in enumerate(innings, 1):
         for over in block.get("overs", ()):
             for delivery in over["deliveries"]:
                 play += 1
-                extras = delivery.get("extras", {})
+                extras = delivery.get("extras", ())
                 legal = "wides" not in extras and "noballs" not in extras
-                # A single Cricsheet entry can include multiple retirements. Keep the
-                # source kinds, but only count actual dismissals against the innings.
-                kinds = [w["kind"] for w in delivery.get("wickets", ())]
-                wickets = sum(k not in {"retired hurt", "retired not out"} for k in kinds)
-                # The source sometimes records a second dismissal against the same ball.
-                ordinary = tuple(k for k in kinds if k not in {
-                    "retired out", "retired hurt", "retired not out",
-                })
-                grouped = {("caught", "timed out"), ("bowled", "timed out"), ("bowled", "run out")}
-                if wickets > 10 or (len(ordinary) > 1 and ordinary not in grouped):
-                    raise ValueError("invalid grouped cricket dismissals")
-                yield (play, number, block["team"], over["over"], delivery["runs"]["total"],
-                       legal, wickets, delivery["runs"]["batter"], delivery["runs"]["extras"],
-                       bool(block.get("super_over")), json.dumps(kinds) if kinds else None)
+                wickets, kinds = _dismissals(delivery["wickets"]) if "wickets" in delivery else (0, None)
+                runs = delivery["runs"]
+                yield (play, number, block["team"], over["over"], runs["total"],
+                       legal, wickets, runs["batter"], runs["extras"],
+                       bool(block.get("super_over")), kinds)
 
 
 def _project(game: str, info: dict, innings: list, deliveries: list) -> tuple:
@@ -212,21 +230,24 @@ def _project(game: str, info: dict, innings: list, deliveries: list) -> tuple:
     return match, balls, None
 
 
+def _eligible_cricket(archive: ZipFile, series: str, excluded: dict[str, int]):
+    for entry in _entries(archive, series):
+        raw = json.loads(_member(archive, entry))
+        innings = raw["innings"]
+        match, balls, reason = _project(entry.filename[:-5], raw["info"], innings,
+                                        list(_deliveries(innings)))
+        if reason:
+            excluded[reason] = excluded.get(reason, 0) + 1
+            continue
+        yield match, balls
+
+
 def _cricket(path: Path, limit: int, series: str) -> tuple:
-    accepted = []
     excluded: dict[str, int] = {}
     with ZipFile(path.resolve(strict=True)) as archive:
-        for entry in _entries(archive, series):
-            raw = json.loads(_member(archive, entry))
-            innings = raw["innings"]
-            match, balls, reason = _project(entry.filename[:-5], raw["info"], innings,
-                                            list(_deliveries(innings)))
-            if reason:
-                excluded[reason] = excluded.get(reason, 0) + 1
-                continue
-            accepted.append((match, balls))
-    accepted.sort(key=lambda item: (item[0][2], item[0][0]))
-    selected = accepted[:limit]
+        # Validate the whole archive but only retain the earliest matches by date and ID.
+        selected = heapq.nsmallest(limit, _eligible_cricket(archive, series, excluded),
+                                   key=lambda item: (item[0][2], item[0][0]))
     if not selected:
         raise ValueError("no completed standard T20 matches in Cricsheet archive")
     return [item[0] for item in selected], [ball for _, balls in selected for ball in balls], excluded
